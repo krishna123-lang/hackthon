@@ -1,26 +1,30 @@
+@import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Source+Sans+3:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
-    --color-primary: #2563EB;
-    --color-primary-light: #3B82F6;
-    --color-primary-dark: #1D4ED8;
+    --color-primary: #0F766E;
+    --color-primary-light: #14B8A6;
+    --color-primary-dark: #0F5B54;
     --color-teal: #14B8A6;
     --color-teal-light: #2DD4BF;
     --color-teal-dark: #0D9488;
-    --color-emergency: #EF4444;
-    --color-emergency-light: #F87171;
-    --color-warning: #F59E0B;
-    --color-warning-light: #FBBF24;
-    --color-success: #10B981;
-    --color-success-light: #34D399;
-    --color-bg-primary: #F0F7FF;
+    --color-emergency: #B91C1C;
+    --color-emergency-light: #FCA5A5;
+    --color-warning: #D97706;
+    --color-warning-light: #FCD34D;
+    --color-success: #15803D;
+    --color-success-light: #BBF7D0;
+    --color-bg-primary: #F8FAF9;
     --color-bg-card: #FFFFFF;
-    --color-bg-sidebar: #0F172A;
-    --color-text-primary: #1E293B;
-    --color-text-secondary: #64748B;
-    --color-text-light: #94A3B8;
+    --color-bg-sidebar: #E6F4F1;
+    --color-text-primary: #0F172A;
+    --color-text-secondary: #334155;
+    --color-text-light: #64748B;
     --color-border: #E2E8F0;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Source Sans 3', 'Noto Sans', 'Segoe UI', sans-serif;
+    --font-display: 'Merriweather', 'Noto Serif', serif;
+    --font-auth-sans: 'Source Sans 3', 'Noto Sans', 'Segoe UI', sans-serif;
+    --font-auth-display: 'Merriweather', 'Noto Serif', serif;
 }
 
 @layer base {
@@ -32,9 +36,22 @@
 
     body {
         font-family: var(--font-sans);
-        background: linear-gradient(135deg, #F0F7FF 0%, #E8F4FD 50%, #F0FDFA 100%);
+        background:
+            radial-gradient(circle at 15% 15%, #E0F2FE 0%, transparent 55%),
+            radial-gradient(circle at 85% 10%, #ECFDF5 0%, transparent 60%),
+            linear-gradient(135deg, #F8FAF9 0%, #EEF7F1 50%, #F8FAFC 100%);
         color: var(--color-text-primary);
         min-height: 100vh;
+        line-height: 1.6;
+        letter-spacing: 0.01em;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        font-family: var(--font-display);
+        letter-spacing: 0.01em;
     }
 
     ::-webkit-scrollbar {
@@ -70,40 +87,54 @@
 
     .stat-card {
         background: white;
-        border-radius: 16px;
+        border-radius: 18px;
         padding: 1.5rem;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-        border: 1px solid #F1F5F9;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+        border: 1px solid #E2E8F0;
         transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 3px;
+        width: 100%;
+        background: linear-gradient(90deg, #0F766E, #2563EB, #14B8A6);
+        opacity: 0.35;
     }
 
     .stat-card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 18px 30px rgba(15, 23, 42, 0.12);
     }
 
     .btn-primary {
-        background: linear-gradient(135deg, #2563EB, #3B82F6);
+        background: linear-gradient(135deg, #0F766E, #2563EB);
         color: white;
         padding: 0.75rem 1.5rem;
         border-radius: 12px;
-        font-weight: 600;
+        font-weight: 700;
         border: none;
         cursor: pointer;
         transition: all 0.3s ease;
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        font-size: 0.95rem;
+        font-size: 0.98rem;
+        letter-spacing: 0.01em;
     }
 
     .btn-primary:hover {
         transform: translateY(-1px);
-        box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+        box-shadow: 0 12px 22px rgba(37, 99, 235, 0.35);
     }
 
     .btn-emergency {
-        background: linear-gradient(135deg, #EF4444, #DC2626);
+        background: linear-gradient(135deg, #B91C1C, #DC2626);
         color: white;
         padding: 1rem 2rem;
         border-radius: 16px;
@@ -115,7 +146,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.75rem;
-        animation: pulse-emergency 2s ease-in-out infinite;
+        box-shadow: 0 16px 30px rgba(185, 28, 28, 0.25);
     }
 
     .btn-emergency:hover {
@@ -137,10 +168,10 @@
 
     .input-field {
         width: 100%;
-        padding: 0.75rem 1rem;
+        padding: 0.8rem 1rem;
         border: 2px solid #E2E8F0;
         border-radius: 12px;
-        font-size: 0.95rem;
+        font-size: 1rem;
         transition: all 0.3s ease;
         background: white;
         outline: none;
@@ -156,42 +187,49 @@
         align-items: center;
         gap: 0.75rem;
         padding: 0.75rem 1rem;
-        border-radius: 10px;
-        color: #94A3B8;
+        border-radius: 12px;
+        color: #334155;
         text-decoration: none;
         transition: all 0.2s ease;
-        font-size: 0.9rem;
-        font-weight: 500;
+        font-size: 0.95rem;
+        font-weight: 600;
+        border: 1px solid transparent;
     }
 
     .sidebar-link:hover,
     .sidebar-link.active {
-        background: rgba(37, 99, 235, 0.15);
-        color: #3B82F6;
+        background: rgba(20, 184, 166, 0.14);
+        color: #0F766E;
+        border-color: rgba(15, 118, 110, 0.18);
+        box-shadow: 0 8px 18px rgba(15, 118, 110, 0.08);
     }
 
     .risk-badge {
         padding: 0.35rem 0.85rem;
-        border-radius: 20px;
-        font-size: 0.8rem;
-        font-weight: 600;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
+        border: 1px solid transparent;
     }
 
     .risk-routine {
-        background: #D1FAE5;
-        color: #065F46;
+        background: #DCFCE7;
+        color: #166534;
+        border-color: #BBF7D0;
     }
 
     .risk-urgent {
         background: #FEF3C7;
         color: #92400E;
+        border-color: #FCD34D;
     }
 
     .risk-emergency {
         background: #FEE2E2;
         color: #991B1B;
+        border-color: #FCA5A5;
     }
 
     .page-transition {
@@ -211,9 +249,40 @@
     }
 
     .gradient-text {
-        background: linear-gradient(135deg, #2563EB, #14B8A6);
+        background: linear-gradient(135deg, #0F766E, #2563EB);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
     }
+
+    .section-title {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: var(--color-text-primary);
+    }
+
+    .section-subtitle {
+        color: var(--color-text-secondary);
+        font-size: 0.95rem;
+    }
+
+    .soft-card {
+        background: #F8FAFC;
+        border-radius: 16px;
+        border: 1px solid #E2E8F0;
+        padding: 1rem 1.25rem;
+    }
+}
+
+#google_translate_element,
+.goog-logo-link,
+.goog-te-gadget span,
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame {
+    display: none !important;
+}
+
+body {
+    top: 0 !important;
 }

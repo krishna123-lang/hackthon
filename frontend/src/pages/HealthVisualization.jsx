@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Sphere, MeshDistortMaterial, Text, Float } from '@react-three/drei';
+import { OrbitControls, Sphere, MeshDistortMaterial, Float } from '@react-three/drei';
 import { motion } from 'framer-motion';
 import { Heart, Brain, Activity } from 'lucide-react';
+import { useAccessibility } from '../components/AccessibilityProvider';
 
 function HeartModel({ riskLevel }) {
     const meshRef = useRef();
@@ -74,7 +75,7 @@ function OrbitingParticle({ index, color }) {
     );
 }
 
-function HealthRings({ riskScore }) {
+function HealthRings() {
     const groupRef = useRef();
 
     useFrame(({ clock }) => {
@@ -89,7 +90,7 @@ function HealthRings({ riskScore }) {
                 <mesh key={i} rotation={[Math.PI / 2, 0, i * 0.5]}>
                     <torusGeometry args={[radius, 0.02, 16, 100]} />
                     <meshBasicMaterial
-                        color={i === 0 ? '#2563EB' : i === 1 ? '#14B8A6' : '#8B5CF6'}
+                        color={i === 0 ? '#2563EB' : i === 1 ? '#14B8A6' : '#F59E0B'}
                         transparent
                         opacity={0.4}
                     />
@@ -100,7 +101,12 @@ function HealthRings({ riskScore }) {
 }
 
 export default function HealthVisualization() {
+    const { t, translateEnum, settings } = useAccessibility();
     const [riskLevel, setRiskLevel] = useState('Routine');
+    const riskLabel = translateEnum('status', riskLevel);
+    const isLowBandwidth = settings.lowBandwidth;
+    const riskTone = riskLevel === 'Emergency' ? 'risk-emergency' : riskLevel === 'Urgent' ? 'risk-urgent' : 'risk-routine';
+    const riskScoreDisplay = riskLevel === 'Emergency' ? 90 : riskLevel === 'Urgent' ? 55 : 25;
 
     const containerVariants = {
         hidden: { opacity: 0 },
@@ -115,9 +121,9 @@ export default function HealthVisualization() {
         <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
             <motion.div variants={itemVariants}>
                 <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
-                    <Heart className="text-emergency" size={24} /> 3D Health Visualization
+                    <Heart className="text-emergency" size={24} /> {t('healthView')}
                 </h1>
-                <p className="text-text-secondary mt-1">Interactive medical health model powered by Three.js</p>
+                <p className="text-text-secondary mt-1">{t('interactiveMedicalModel')}</p>
             </motion.div>
 
             {/* Risk Level Selector */}
@@ -133,56 +139,73 @@ export default function HealthVisualization() {
                                 : 'bg-slate-100 text-text-secondary hover:bg-slate-200'
                             }`}
                     >
-                        {level}
+                        {translateEnum('status', level)}
                     </button>
                 ))}
             </motion.div>
 
             {/* 3D Canvas */}
-            <motion.div variants={itemVariants} className="stat-card overflow-hidden" style={{ height: '450px' }}>
-                <Canvas camera={{ position: [0, 0, 5], fov: 45 }}>
-                    <ambientLight intensity={0.5} />
-                    <directionalLight position={[5, 5, 5]} intensity={1} />
-                    <pointLight position={[-5, -5, -5]} intensity={0.5} color="#2563EB" />
-                    <pointLight position={[5, -5, 5]} intensity={0.3} color="#14B8A6" />
+            {isLowBandwidth ? (
+                <motion.div variants={itemVariants} className="stat-card">
+                    <div className="flex items-center gap-2 mb-2">
+                        <Activity size={18} className="text-teal" />
+                        <h3 className="font-semibold text-text-primary">{t('lowBandwidthMode')}</h3>
+                    </div>
+                    <p className="text-sm text-text-secondary">{t('lowBandwidthVisualizationNotice')}</p>
+                    <div className="mt-4 flex items-center gap-3">
+                        <span className={`risk-badge ${riskTone}`}>{riskLabel}</span>
+                        <span className="text-sm text-text-secondary">{t('riskScore')}: {riskScoreDisplay}%</span>
+                    </div>
+                </motion.div>
+            ) : (
+                <motion.div variants={itemVariants} className="stat-card overflow-hidden" style={{ height: '450px' }}>
+                    <Canvas camera={{ position: [0, 0, 5], fov: 45 }}>
+                        <ambientLight intensity={0.5} />
+                        <directionalLight position={[5, 5, 5]} intensity={1} />
+                        <pointLight position={[-5, -5, -5]} intensity={0.5} color="#2563EB" />
+                        <pointLight position={[5, -5, 5]} intensity={0.3} color="#14B8A6" />
 
-                    <Float speed={1.5} rotationIntensity={0.2} floatIntensity={0.5}>
-                        <HeartModel riskLevel={riskLevel} />
-                    </Float>
-                    <HealthRings riskScore={riskLevel === 'Emergency' ? 0.9 : riskLevel === 'Urgent' ? 0.5 : 0.2} />
+                        <Float speed={1.5} rotationIntensity={0.2} floatIntensity={0.5}>
+                            <HeartModel riskLevel={riskLevel} />
+                        </Float>
+                        <HealthRings />
 
-                    <OrbitControls enableZoom={true} enablePan={false} autoRotate autoRotateSpeed={0.5} />
-                </Canvas>
-            </motion.div>
+                        <OrbitControls enableZoom={true} enablePan={false} autoRotate autoRotateSpeed={0.5} />
+                    </Canvas>
+                </motion.div>
+            )}
 
             {/* Info Cards */}
             <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="stat-card text-center">
                     <Heart size={28} className="mx-auto text-red-500 mb-2" />
-                    <h3 className="font-semibold text-text-primary">Heart Health</h3>
-                    <p className="text-sm text-text-secondary mt-1">The 3D model pulses at {riskLevel === 'Emergency' ? 'high' : riskLevel === 'Urgent' ? 'moderate' : 'normal'} rate</p>
+                    <h3 className="font-semibold text-text-primary">{t('heartHealth')}</h3>
+                    <p className="text-sm text-text-secondary mt-1">{t('healthPulseInfo')}</p>
                     <div className="mt-3 p-2 rounded-lg" style={{
                         background: riskLevel === 'Emergency' ? '#FEE2E2' : riskLevel === 'Urgent' ? '#FEF3C7' : '#D1FAE5',
                         color: riskLevel === 'Emergency' ? '#991B1B' : riskLevel === 'Urgent' ? '#92400E' : '#065F46'
                     }}>
-                        <span className="text-sm font-medium">{riskLevel} Status</span>
+                        <span className="text-sm font-medium">{riskLabel}</span>
                     </div>
                 </div>
 
                 <div className="stat-card text-center">
-                    <Brain size={28} className="mx-auto text-purple-500 mb-2" />
-                    <h3 className="font-semibold text-text-primary">AI Analysis</h3>
-                    <p className="text-sm text-text-secondary mt-1">Color and animation change based on the ML-predicted risk level</p>
-                    <div className="mt-3 text-xs text-text-light">Powered by Decision Tree Classifier</div>
+                    <Brain size={28} className="mx-auto text-blue-500 mb-2" />
+                    <h3 className="font-semibold text-text-primary">{t('aiAnalysis')}</h3>
+                    <p className="text-sm text-text-secondary mt-1">{t('colorAnimationRisk')}</p>
+                    <div className="mt-3 text-xs text-text-light">{t('poweredByDecisionTree')}</div>
                 </div>
 
                 <div className="stat-card text-center">
                     <Activity size={28} className="mx-auto text-teal mb-2" />
-                    <h3 className="font-semibold text-text-primary">Realtime Vitals</h3>
-                    <p className="text-sm text-text-secondary mt-1">The orbiting particles represent vital sign monitoring</p>
-                    <div className="mt-3 text-xs text-text-light">Drag to rotate • Scroll to zoom</div>
+                    <h3 className="font-semibold text-text-primary">{t('realtimeVitals')}</h3>
+                    <p className="text-sm text-text-secondary mt-1">{t('orbitingParticlesMeaning')}</p>
+                    <div className="mt-3 text-xs text-text-light">{t('dragRotateScrollZoom')}</div>
                 </div>
             </motion.div>
         </motion.div>
     );
 }
+
+
+

@@ -3,9 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
     MapPin, Truck, User, Building2, Clock, Phone, Shield,
-    AlertTriangle, Bed, CheckCircle2, Siren, Navigation, Heart
+    Bed, CheckCircle2, Siren, Heart
 } from 'lucide-react';
 import { getSocket } from '../utils/socket';
+import { useAccessibility } from '../components/AccessibilityProvider';
 
 // Leaflet will be loaded dynamically to avoid SSR issues
 let L = null;
@@ -13,6 +14,7 @@ let L = null;
 export default function EmergencyView() {
     const location = useLocation();
     const navigate = useNavigate();
+    const { t } = useAccessibility();
     const emergencyData = location.state;
     const mapRef = useRef(null);
     const mapInstanceRef = useRef(null);
@@ -21,7 +23,6 @@ export default function EmergencyView() {
     const [ambulanceProgress, setAmbulanceProgress] = useState(0);
     const [currentETA, setCurrentETA] = useState(0);
     const [statusSteps, setStatusSteps] = useState([]);
-    const [ambulanceLocation, setAmbulanceLocation] = useState(null);
 
     // Extract data
     const emergency = emergencyData?.emergency || {};
@@ -45,10 +46,10 @@ export default function EmergencyView() {
         return (
             <div className="text-center py-20">
                 <Siren size={60} className="mx-auto text-slate-300 mb-4" />
-                <h2 className="text-xl font-semibold text-text-primary">No Active Emergency</h2>
-                <p className="text-text-secondary mt-2">Emergency data not found. Run a diagnosis first.</p>
+                <h2 className="text-xl font-semibold text-text-primary">{t('noActiveEmergency')}</h2>
+                <p className="text-text-secondary mt-2">{t('emergencyDataNotFound')}</p>
                 <button onClick={() => navigate('/symptoms')} className="btn-primary mt-4">
-                    <Heart size={18} /> Start Symptom Check
+                    <Heart size={18} /> {t('startSymptomCheck')}
                 </button>
             </div>
         );
@@ -83,28 +84,28 @@ export default function EmergencyView() {
                 const map = L.map(mapRef.current).setView([centerLat, centerLng], 13);
 
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    attribution: '© <a href="https://osm.org/copyright">OpenStreetMap</a>'
+                    attribution: '(c) OpenStreetMap'
                 }).addTo(map);
 
                 // Hospital marker
                 const hospitalIcon = L.divIcon({
-                    html: '<div style="background:#2563EB;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:white;font-size:16px;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">🏥</div>',
+                    html: '<div style="background:#2563EB;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:white;font-size:14px;font-weight:700;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">H</div>',
                     iconSize: [32, 32],
                     className: ''
                 });
                 L.marker([hospitalLat, hospitalLng], { icon: hospitalIcon })
                     .addTo(map)
-                    .bindPopup(`<b>${hospital.name || 'Hospital'}</b><br/>${hospital.distanceText || ''}`);
+                    .bindPopup(`<b>${hospital.name || t('hospital')}</b><br/>${hospital.distanceText || ''}`);
 
                 // Patient marker
                 const patientIcon = L.divIcon({
-                    html: '<div style="background:#EF4444;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:white;font-size:16px;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);animation:pulse 2s infinite;">📍</div>',
+                    html: '<div style="background:#EF4444;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:white;font-size:14px;font-weight:700;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">P</div>',
                     iconSize: [32, 32],
                     className: ''
                 });
                 L.marker([patientLat, patientLng], { icon: patientIcon })
                     .addTo(map)
-                    .bindPopup('<b>Your Location</b>');
+                    .bindPopup(`<b>${t('youLabel')}</b>`);
 
                 // Route line
                 L.polyline([[hospitalLat, hospitalLng], [patientLat, patientLng]], {
@@ -113,13 +114,13 @@ export default function EmergencyView() {
 
                 // Ambulance marker
                 const ambulanceIcon = L.divIcon({
-                    html: '<div style="background:white;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;border:3px solid #EF4444;box-shadow:0 2px 12px rgba(239,68,68,0.4);">🚑</div>',
+                    html: '<div style="background:white;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;border:3px solid #EF4444;box-shadow:0 2px 12px rgba(239,68,68,0.4);">A</div>',
                     iconSize: [36, 36],
                     className: ''
                 });
                 const ambMarker = L.marker([hospitalLat, hospitalLng], { icon: ambulanceIcon })
                     .addTo(map)
-                    .bindPopup(`<b>${ambulance?.vehicleNumber || 'Ambulance'}</b><br/>En Route`);
+                    .bindPopup(`<b>${ambulance?.vehicleNumber || t('ambulance')}</b><br/>${t('enRoute')}`);
 
                 map.fitBounds([[hospitalLat, hospitalLng], [patientLat, patientLng]], { padding: [50, 50] });
 
@@ -147,13 +148,13 @@ export default function EmergencyView() {
         const socket = getSocket();
 
         const steps = [
-            { label: 'Emergency Triggered', detail: 'AI detected critical condition', done: true, time: 'Just now' },
-            { label: 'Nearest Hospital Found', detail: hospital.name || 'Finding...', done: true, time: hospital.distanceText || 'Calculated' },
-            { label: 'Doctor Assigned', detail: doctorDisplayName, done: !!doctor?.name, time: doctor?.specialization || '' },
-            { label: `${bedType} Bed Reserved`, detail: `At ${hospital.name || 'hospital'}`, done: true, time: 'Confirmed' },
-            { label: 'Ambulance Dispatched', detail: ambulance?.vehicleNumber || 'Searching...', done: !!ambulance?.vehicleNumber, time: ambulance?.driverName || '' },
-            { label: 'Ambulance En Route', detail: `ETA: ${parsedETA} minutes`, done: false, time: 'In progress' },
-            { label: 'Arrived at Patient', detail: 'Waiting...', done: false, time: 'Pending' },
+            { label: t('emergencyTriggered'), detail: t('aiDetectedCriticalCondition'), done: true, time: t('inProgress') },
+            { label: t('nearestHospitalFound'), detail: hospital.name || t('finding'), done: true, time: hospital.distanceText || t('calculated') },
+            { label: `${t('doctor')} ${t('assigned')}`, detail: doctorDisplayName, done: !!doctor?.name, time: doctor?.specialization || '' },
+            { label: `${bedType} ${t('bedType')}`, detail: `${t('hospital')}: ${hospital.name || t('hospital')}`, done: true, time: t('confirmed') },
+            { label: t('ambulanceDispatched'), detail: ambulance?.vehicleNumber || t('searching'), done: !!ambulance?.vehicleNumber, time: ambulance?.driverName || t('driverEnRoute') },
+            { label: t('ambulanceEnRoute'), detail: `${t('eta')}: ${parsedETA} min`, done: false, time: t('inProgress') },
+            { label: t('arrivedAtPatient'), detail: t('waiting'), done: false, time: t('pendingStatus') },
         ];
         setStatusSteps(steps);
 
@@ -162,7 +163,6 @@ export default function EmergencyView() {
             if (data.emergencyId === (emergency._id || '')) {
                 setAmbulanceProgress(data.progress || 0);
                 setCurrentETA(data.eta || 0);
-                setAmbulanceLocation(data.location);
 
                 // Move marker on real map
                 if (ambulanceMarkerRef.current && data.location) {
@@ -200,10 +200,10 @@ export default function EmergencyView() {
     // Update timeline steps on progress
     useEffect(() => {
         if (ambulanceProgress > 50) {
-            setStatusSteps(prev => prev.map((s, i) => i === 5 ? { ...s, done: true, time: 'Active' } : s));
+            setStatusSteps(prev => prev.map((s, i) => i === 5 ? { ...s, done: true, time: t('inProgress') } : s));
         }
         if (ambulanceProgress >= 100) {
-            setStatusSteps(prev => prev.map((s, i) => i === 6 ? { ...s, done: true, time: 'Now', detail: 'Ambulance arrived!' } : s));
+            setStatusSteps(prev => prev.map((s, i) => i === 6 ? { ...s, done: true, time: t('arrivedShort'), detail: t('ambulanceHasArrived') } : s));
         }
     }, [ambulanceProgress]);
 
@@ -225,11 +225,11 @@ export default function EmergencyView() {
                         <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
                             <Siren size={22} />
                         </div>
-                        <h1 className="text-2xl font-bold">Emergency Response Active</h1>
+                        <h1 className="text-2xl font-bold">{t('emergencyResponseActive')}</h1>
                     </div>
                     <p className="text-red-100 text-lg mt-1">
-                        Condition: <span className="font-semibold text-white">{emergency.diagnosis?.prediction || 'Critical'}</span>
-                        {' '}— Risk: <span className="font-semibold text-white">{Math.round((emergency.diagnosis?.riskScore || 0.9) * 100)}%</span>
+                        {t('condition')}: <span className="font-semibold text-white">{emergency.diagnosis?.prediction || t('status_emergency')}</span>
+                        {' '}- {t('risk')}: <span className="font-semibold text-white">{Math.round((emergency.diagnosis?.riskScore || 0.9) * 100)}%</span>
                     </p>
                 </div>
             </motion.div>
@@ -237,34 +237,34 @@ export default function EmergencyView() {
             {/* Auto-Booking Cards */}
             <motion.div variants={itemVariants}>
                 <h2 className="text-lg font-semibold text-text-primary mb-3 flex items-center gap-2">
-                    <CheckCircle2 size={20} className="text-success" /> Auto-Booking Complete
+                    <CheckCircle2 size={20} className="text-success" /> {t('autoBookingComplete')}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="stat-card border-2 border-blue-100">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-50 mb-3"><Building2 size={20} className="text-primary" /></div>
-                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">Hospital Assigned</p>
-                        <p className="font-bold text-text-primary mt-1 text-sm leading-snug">{hospital.name || 'MedAI Health Center'}</p>
-                        <p className="text-xs text-success mt-2 flex items-center gap-1"><CheckCircle2 size={12} /> {hospital.distanceText || 'Nearest'}</p>
+                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">{t('hospital')} {t('assigned')}</p>
+                        <p className="font-bold text-text-primary mt-1 text-sm leading-snug">{hospital.name || t('hospital')}</p>
+                        <p className="text-xs text-success mt-2 flex items-center gap-1"><CheckCircle2 size={12} /> {hospital.distanceText || t('nearest')}</p>
                     </motion.div>
                     <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="stat-card border-2 border-teal-100">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-teal-50 mb-3"><User size={20} className="text-teal" /></div>
-                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">Doctor Assigned</p>
+                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">{t('doctor')} {t('assigned')}</p>
                         <p className="font-bold text-text-primary mt-1 text-sm">{doctorDisplayName}</p>
-                        <p className="text-xs text-success mt-2 flex items-center gap-1"><CheckCircle2 size={12} /> {doctor?.specialization || 'Available'}</p>
+                        <p className="text-xs text-success mt-2 flex items-center gap-1"><CheckCircle2 size={12} /> {doctor?.specialization || t('status_available')}</p>
                     </motion.div>
                     <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="stat-card border-2 border-green-100">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-green-50 mb-3"><Bed size={20} className="text-success" /></div>
-                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">Bed Reserved</p>
-                        <p className="font-bold text-text-primary mt-1 text-sm">{bedType} Bed</p>
-                        <p className="text-xs text-success mt-2 flex items-center gap-1"><CheckCircle2 size={12} /> Confirmed</p>
+                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">{t('bedType')}</p>
+                        <p className="font-bold text-text-primary mt-1 text-sm">{bedType} {t('bedType')}</p>
+                        <p className="text-xs text-success mt-2 flex items-center gap-1"><CheckCircle2 size={12} /> {t('confirmed')}</p>
                     </motion.div>
                     <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="stat-card border-2 border-red-100">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-red-50 mb-3"><Truck size={20} className="text-emergency" /></div>
-                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">Ambulance</p>
-                        <p className="font-bold text-text-primary mt-1 text-sm">{ambulance?.vehicleNumber || 'Dispatched'}</p>
+                        <p className="text-xs font-medium text-text-light uppercase tracking-wide">{t('ambulance')}</p>
+                        <p className="font-bold text-text-primary mt-1 text-sm">{ambulance?.vehicleNumber || t('status_dispatched')}</p>
                         <p className="text-xs mt-2 flex items-center gap-1">
                             <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                            <span className="text-amber-700">{ambulance?.driverName || 'Driver En Route'}</span>
+                            <span className="text-amber-700">{ambulance?.driverName || t('driverEnRoute')}</span>
                         </p>
                     </motion.div>
                 </div>
@@ -278,14 +278,14 @@ export default function EmergencyView() {
                             <MapPin size={20} className="text-primary" />
                         </div>
                         <div>
-                            <h3 className="font-semibold text-text-primary">Live GPS Tracking</h3>
-                            <p className="text-xs text-text-secondary">Real-time ambulance location on map</p>
+                            <h3 className="font-semibold text-text-primary">{t('liveGpsTracking')}</h3>
+                            <p className="text-xs text-text-secondary">{t('realTimeAmbulanceLocation')}</p>
                         </div>
                     </div>
                     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${ambulanceProgress >= 100 ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200'}`}>
                         <div className={`w-2 h-2 rounded-full ${ambulanceProgress >= 100 ? 'bg-green-500' : 'bg-amber-500 animate-pulse'}`} />
                         <span className={`text-xs font-medium ${ambulanceProgress >= 100 ? 'text-green-700' : 'text-amber-700'}`}>
-                            {ambulanceProgress >= 100 ? 'Arrived!' : 'En Route'}
+                            {ambulanceProgress >= 100 ? t('arrivedShort') : t('enRoute')}
                         </span>
                     </div>
                 </div>
@@ -296,17 +296,21 @@ export default function EmergencyView() {
                 {/* Progress bar */}
                 <div className="mt-4 relative">
                     <div className="flex justify-between text-xs mb-2">
-                        <span className="text-primary font-medium flex items-center gap-1"><Building2 size={12} /> Hospital</span>
-                        <span className="text-emergency font-medium flex items-center gap-1"><MapPin size={12} /> You</span>
+                        <span className="text-primary font-medium flex items-center gap-1"><Building2 size={12} /> {t('hospitalLabel')}</span>
+                        <span className="text-emergency font-medium flex items-center gap-1"><MapPin size={12} /> {t('youLabel')}</span>
                     </div>
                     <div className="h-4 bg-slate-100 rounded-full overflow-hidden relative">
                         <motion.div className="h-full rounded-full"
                             style={{ background: 'linear-gradient(90deg, #2563EB, #14B8A6, #F59E0B, #EF4444)' }}
                             initial={{ width: 0 }} animate={{ width: `${ambulanceProgress}%` }}
                             transition={{ duration: 0.5 }} />
-                        <motion.div className="absolute top-1/2 -translate-y-1/2 text-xl drop-shadow-md"
+                        <motion.div
+                            className="absolute top-1/2 -translate-y-1/2 text-xs font-bold text-white bg-red-500 rounded-full h-6 w-6 flex items-center justify-center shadow-md"
                             animate={{ left: `${Math.min(ambulanceProgress, 94)}%` }}
-                            transition={{ duration: 0.5 }}>🚑</motion.div>
+                            transition={{ duration: 0.5 }}
+                        >
+                            A
+                        </motion.div>
                     </div>
                 </div>
 
@@ -316,13 +320,13 @@ export default function EmergencyView() {
                     {ambulanceProgress >= 100 ? (
                         <div className="text-center">
                             <CheckCircle2 size={40} className="text-success mx-auto mb-2" />
-                            <p className="text-2xl font-bold text-green-800">Ambulance Has Arrived!</p>
+                            <p className="text-2xl font-bold text-green-800">{t('ambulanceHasArrived')}</p>
                         </div>
                     ) : (
                         <>
                             <Clock size={28} className="text-amber-600" />
                             <div>
-                                <p className="text-sm text-amber-700">Estimated Arrival</p>
+                                <p className="text-sm text-amber-700">{t('estimatedArrival')}</p>
                                 <p className="text-4xl font-bold text-amber-800">
                                     {Math.max(1, Math.round(currentETA))} <span className="text-lg">min</span>
                                 </p>
@@ -335,7 +339,7 @@ export default function EmergencyView() {
             {/* Timeline */}
             <motion.div variants={itemVariants} className="stat-card">
                 <h3 className="font-semibold text-text-primary mb-5 flex items-center gap-2">
-                    <Shield size={18} className="text-primary" /> Emergency Response Timeline
+                    <Shield size={18} className="text-primary" /> {t('emergencyResponseTimeline')}
                 </h3>
                 <div className="space-y-0">
                     {statusSteps.map((step, i) => (
@@ -359,28 +363,52 @@ export default function EmergencyView() {
 
             {/* Emergency Contacts */}
             <motion.div variants={itemVariants} className="stat-card">
-                <h3 className="font-semibold text-text-primary mb-3 flex items.center gap-2"><Phone size={18} /> Emergency Contacts</h3>
+                <h3 className="font-semibold text-text-primary mb-3 flex items-center gap-2"><Phone size={18} /> {t('emergencyContacts')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <a href="tel:108" className="flex items-center gap-3 p-3 rounded-xl bg-red-50 border border-red-100 hover:bg-red-100 transition-colors">
                         <div className="w-10 h-10 rounded-full bg-red-200 flex items-center justify-center"><Phone size={16} className="text-red-700" /></div>
-                        <div><p className="text-sm font-medium text-red-800">Emergency</p><p className="text-lg font-bold text-red-700">108</p></div>
+                        <div><p className="text-sm font-medium text-red-800">{t('emergency108')}</p><p className="text-lg font-bold text-red-700">108</p></div>
                     </a>
                     <a href={`tel:${hospital.phone || '102'}`} className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 border border-blue-100 hover:bg-blue-100 transition-colors">
                         <div className="w-10 h-10 rounded-full bg-blue-200 flex items-center justify-center"><Building2 size={16} className="text-blue-700" /></div>
-                        <div><p className="text-sm font-medium text-blue-800">Hospital</p><p className="text-lg font-bold text-blue-700">{hospital.phone || '102'}</p></div>
+                        <div><p className="text-sm font-medium text-blue-800">{t('hospital')}</p><p className="text-lg font-bold text-blue-700">{hospital.phone || '102'}</p></div>
                     </a>
                     <a href={`tel:${ambulance?.driverPhone || '112'}`} className="flex items-center gap-3 p-3 rounded-xl bg-teal-50 border border-teal-100 hover:bg-teal-100 transition-colors">
                         <div className="w-10 h-10 rounded-full bg-teal-200 flex items-center justify-center"><Truck size={16} className="text-teal-700" /></div>
-                        <div><p className="text-sm font-medium text-teal-800">Driver</p><p className="text-lg font-bold text-teal-700">{ambulance?.driverPhone || '112'}</p></div>
+                        <div><p className="text-sm font-medium text-teal-800">{t('driver')}</p><p className="text-lg font-bold text-teal-700">{ambulance?.driverPhone || '112'}</p></div>
                     </a>
                 </div>
             </motion.div>
 
             <motion.div variants={itemVariants} className="flex gap-4">
                 <button onClick={() => navigate('/dashboard')} className="flex-1 py-3 rounded-xl border-2 border-slate-200 font-medium text-text-secondary hover:bg-slate-50 transition-colors text-center">
-                    Back to Dashboard
+                    {t('backToDashboard')}
                 </button>
             </motion.div>
         </motion.div>
     );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -4,47 +4,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Stethoscope, Heart, Activity, Thermometer, Wind,
     ChevronRight, ChevronLeft, AlertCircle, CheckCircle2,
-    Mic, MicOff, MessageSquare, Search, X, Volume2
+    Mic, MicOff, Search, X, Volume2
 } from 'lucide-react';
 import api from '../utils/api';
 import { useAccessibility } from '../components/AccessibilityProvider';
+import symptomsData from '../data/symptoms.json';
 
-const SYMPTOMS = [
-    { id: 'chest_pain', label: 'Chest Pain', category: 'Cardiac' },
-    { id: 'shortness_of_breath', label: 'Shortness of Breath', category: 'Respiratory' },
-    { id: 'high_fever', label: 'High Fever', category: 'General' },
-    { id: 'cough', label: 'Cough', category: 'Respiratory' },
-    { id: 'headache', label: 'Headache', category: 'Neurological' },
-    { id: 'dizziness', label: 'Dizziness', category: 'Neurological' },
-    { id: 'nausea', label: 'Nausea', category: 'Digestive' },
-    { id: 'fatigue', label: 'Fatigue', category: 'General' },
-    { id: 'body_ache', label: 'Body Ache', category: 'General' },
-    { id: 'sore_throat', label: 'Sore Throat', category: 'Respiratory' },
-    { id: 'runny_nose', label: 'Runny Nose', category: 'Respiratory' },
-    { id: 'abdominal_pain', label: 'Abdominal Pain', category: 'Digestive' },
-    { id: 'blurred_vision', label: 'Blurred Vision', category: 'Neurological' },
-    { id: 'numbness', label: 'Numbness', category: 'Neurological' },
-    { id: 'rapid_heartbeat', label: 'Rapid Heartbeat', category: 'Cardiac' },
-    { id: 'sweating', label: 'Excessive Sweating', category: 'General' },
-    { id: 'confusion', label: 'Confusion', category: 'Neurological' },
-    { id: 'vomiting', label: 'Vomiting', category: 'Digestive' },
-    { id: 'rash', label: 'Skin Rash', category: 'Skin' },
-    { id: 'joint_pain', label: 'Joint Pain', category: 'Musculoskeletal' },
-];
-
-const categoryColors = {
-    Cardiac: { bg: '#FEE2E2', text: '#991B1B', border: '#FECACA' },
-    Respiratory: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
-    Neurological: { bg: '#F3E8FF', text: '#6B21A8', border: '#E9D5FF' },
-    Digestive: { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
-    General: { bg: '#D1FAE5', text: '#065F46', border: '#A7F3D0' },
-    Skin: { bg: '#FCE7F3', text: '#9D174D', border: '#FBCFE8' },
-    Musculoskeletal: { bg: '#F0FDFA', text: '#0D9488', border: '#99F6E4' },
-};
+const SYMPTOMS = symptomsData;
+const selectedStyles = { bg: '#DBEAFE', text: '#1E40AF', border: '#93C5FD' };
+const defaultStyles = { bg: '#F8FAFC', text: '#64748B', border: '#F1F5F9' };
 
 export default function SymptomEntry() {
     const navigate = useNavigate();
-    const { t, speak, settings } = useAccessibility();
+    const { t, speak } = useAccessibility();
     const [step, setStep] = useState(1);
     const [selectedSymptoms, setSelectedSymptoms] = useState([]);
     const [vitals, setVitals] = useState({
@@ -52,6 +24,15 @@ export default function SymptomEntry() {
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+    const vitalFields = [
+        { key: 'heartRate', label: t('heartRate'), icon: Heart, unit: 'BPM', placeholder: '75', color: '#B91C1C' },
+        { key: 'bpSystolic', label: t('bpSystolic'), icon: Activity, unit: 'mmHg', placeholder: '120', color: '#1D4ED8' },
+        { key: 'bpDiastolic', label: t('bpDiastolic'), icon: Activity, unit: 'mmHg', placeholder: '80', color: '#2563EB' },
+        { key: 'temperature', label: t('temperature'), icon: Thermometer, unit: 'deg C', placeholder: '37.0', color: '#D97706' },
+        { key: 'spo2', label: t('spo2'), icon: Wind, unit: '%', placeholder: '97', color: '#0F766E' },
+        { key: 'age', label: t('age'), icon: AlertCircle, unit: t('years'), placeholder: '30', color: '#0F766E' },
+    ];
 
     // Voice input
     const [isListening, setIsListening] = useState(false);
@@ -80,11 +61,16 @@ export default function SymptomEntry() {
         );
     };
 
+    const getSymptomLabel = (id) => {
+        const match = SYMPTOMS.find((item) => item.id === id);
+        return match ? match.label : id.replace(/_/g, ' ');
+    };
+
     // ===== VOICE INPUT =====
     const startListening = () => {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
-            setVoiceText('⚠️ Speech recognition not supported. Use Chrome or Edge.');
+            setVoiceText(t('speechRecognitionNotSupported'));
             return;
         }
 
@@ -103,7 +89,7 @@ export default function SymptomEntry() {
 
         recognition.onstart = () => {
             setIsListening(true);
-            setVoiceText('🎤 Listening... speak your symptoms now');
+            setVoiceText(t('listeningSpeakNow'));
         };
 
         recognition.onresult = (event) => {
@@ -122,13 +108,13 @@ export default function SymptomEntry() {
         recognition.onerror = (event) => {
             console.error('Speech error:', event.error);
             if (event.error === 'no-speech') {
-                setVoiceText('⚠️ No speech detected. Click mic and speak clearly.');
+                setVoiceText(t('noSpeechDetected'));
             } else if (event.error === 'audio-capture') {
-                setVoiceText('⚠️ No microphone found. Check your mic settings.');
+                setVoiceText(t('noMicrophoneFound'));
             } else if (event.error === 'not-allowed') {
-                setVoiceText('⚠️ Microphone access denied. Allow mic in browser settings.');
+                setVoiceText(t('microphoneAccessDenied'));
             } else {
-                setVoiceText(`⚠️ Error: ${event.error}. Try again.`);
+                setVoiceText(t('errorTryAgain', { error: event.error }));
             }
             setIsListening(false);
         };
@@ -158,8 +144,9 @@ export default function SymptomEntry() {
             try { recognition.stop(); } catch { }
             recognitionRef.current = null;
             // Interpret the collected text
-            if (finalText && finalText.trim() && !finalText.startsWith('⚠️') && !finalText.startsWith('🎤')) {
-                handleVoiceInterpret(finalText.replace(/\(.*?\.\.\.\)/g, '').trim());
+            const cleaned = finalText.replace(/\(.*?\.\.\.\)/g, '').trim();
+            if (cleaned) {
+                handleVoiceInterpret(cleaned);
             }
         }
     };
@@ -174,15 +161,18 @@ export default function SymptomEntry() {
                 const combined = new Set([...prev, ...codes]);
                 return [...combined];
             });
-            setVoiceText(`✓ Recognized: ${codes.map(c => c.replace(/_/g, ' ')).join(', ') || 'none'}`);
+            const label = codes.length ? codes.map(getSymptomLabel).join(', ') : t('none');
+            setVoiceText(`${t('recognizedLabel')}: ${label}`);
         } catch {
             // Fallback: local keyword matching
             const lower = text.toLowerCase();
-            const matched = SYMPTOMS.filter(s =>
-                lower.includes(s.label.toLowerCase()) || lower.includes(s.id.replace(/_/g, ' '))
-            ).map(s => s.id);
+            const matched = SYMPTOMS.filter((symptom) => {
+                const label = symptom.label.toLowerCase();
+                return lower.includes(label) || lower.includes(symptom.id.replace(/_/g, ' '));
+            }).map(symptom => symptom.id);
             setSelectedSymptoms(prev => [...new Set([...prev, ...matched])]);
-            setVoiceText(matched.length ? `✓ Matched: ${matched.map(c => c.replace(/_/g, ' ')).join(', ')}` : 'Could not recognize symptoms. Try selecting manually.');
+            const matchedLabel = matched.length ? matched.map(getSymptomLabel).join(', ') : t('none');
+            setVoiceText(matched.length ? `${t('matchedLabel')}: ${matchedLabel}` : t('couldNotRecognizeSymptoms'));
         }
         setInterpreting(false);
     };
@@ -206,9 +196,10 @@ export default function SymptomEntry() {
             } catch {
                 // Fallback: local filter
                 const lower = value.toLowerCase();
-                const local = SYMPTOMS.filter(s =>
-                    s.label.toLowerCase().includes(lower) || s.id.includes(lower)
-                ).map(s => ({ code: s.id, label: s.label, score: 1 }));
+                const local = SYMPTOMS.filter((symptom) => {
+                    const label = getSymptomLabel(symptom.id).toLowerCase();
+                    return label.includes(lower) || symptom.id.includes(lower);
+                }).map((symptom) => ({ code: symptom.id, label: getSymptomLabel(symptom.id), score: 1 }));
                 setSuggestions(local.slice(0, 6));
                 setShowSuggestions(true);
             }
@@ -301,12 +292,12 @@ export default function SymptomEntry() {
                                     <Stethoscope size={22} className="text-primary" />
                                 </div>
                                 <div>
-                                    <h2 className="text-xl font-bold text-text-primary">{t('whatSymptoms')}</h2>
+                                    <h2 className="text-xl font-bold text-text-primary">{t('symptomEntryTitle')}</h2>
                                     <p className="text-sm text-text-secondary">{t('selectOrSpeak')}</p>
                                 </div>
                             </div>
                             <button onClick={() => speakGuidance()}
-                                className="p-2 rounded-lg hover:bg-blue-50 text-primary transition-colors" title="Voice guidance">
+                                className="p-2 rounded-lg hover:bg-blue-50 text-primary transition-colors" title={t('voiceGuidance')}>
                                 <Volume2 size={18} />
                             </button>
                         </div>
@@ -322,7 +313,7 @@ export default function SymptomEntry() {
                                     disabled={!speechSupported}
                                     className={`shrink-0 w-12 h-12 rounded-xl flex items-center justify-center transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'bg-white text-primary border border-blue-200 hover:bg-blue-50'
                                         } ${!speechSupported ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                    title={speechSupported ? (isListening ? 'Stop listening' : 'Speak symptoms') : 'Speech not supported'}
+                                    title={speechSupported ? (isListening ? t('stopListening') : t('speakSymptoms')) : t('speechNotSupportedBrowser')}
                                 >
                                     {isListening ? <MicOff size={20} /> : <Mic size={20} />}
                                 </motion.button>
@@ -381,7 +372,7 @@ export default function SymptomEntry() {
                                 <div className="flex items-center gap-2 text-sm">
                                     {isListening && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />}
                                     <span className={isListening ? 'text-red-600' : 'text-green-700'}>
-                                        {isListening ? 'Listening... speak now' : voiceText}
+                                        {isListening ? t('listeningSpeakNow') : voiceText}
                                     </span>
                                     {voiceText && !isListening && (
                                         <button onClick={() => setVoiceText('')} className="p-0.5 rounded hover:bg-slate-200">
@@ -392,7 +383,7 @@ export default function SymptomEntry() {
                             )}
 
                             {!speechSupported && (
-                                <p className="text-xs text-amber-600 mt-1">⚠️ Speech recognition not supported in this browser. Use Chrome for voice input.</p>
+                                <p className="text-xs text-amber-600 mt-1">{t('speechNotSupportedBrowser')}</p>
                             )}
                         </div>
 
@@ -400,7 +391,7 @@ export default function SymptomEntry() {
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
                             {SYMPTOMS.map((symptom) => {
                                 const isSelected = selectedSymptoms.includes(symptom.id);
-                                const colors = categoryColors[symptom.category];
+                                const styles = isSelected ? selectedStyles : defaultStyles;
                                 return (
                                     <motion.button
                                         key={symptom.id}
@@ -409,16 +400,15 @@ export default function SymptomEntry() {
                                         onClick={() => toggleSymptom(symptom.id)}
                                         className="p-3 rounded-xl text-left transition-all text-sm font-medium"
                                         style={{
-                                            background: isSelected ? colors.bg : '#F8FAFC',
-                                            border: `2px solid ${isSelected ? colors.border : '#F1F5F9'}`,
-                                            color: isSelected ? colors.text : '#64748B'
+                                            background: styles.bg,
+                                            border: `2px solid ${styles.border}`,
+                                            color: styles.text
                                         }}
                                     >
                                         <span className="flex items-center gap-2">
                                             {isSelected && <CheckCircle2 size={16} />}
-                                            {symptom.label}
+                                            {getSymptomLabel(symptom.id)}
                                         </span>
-                                        <span className="text-xs opacity-60">{symptom.category}</span>
                                     </motion.button>
                                 );
                             })}
@@ -426,7 +416,7 @@ export default function SymptomEntry() {
 
                         {selectedSymptoms.length > 0 && (
                             <div className="mt-4 p-3 rounded-xl bg-blue-50 text-sm text-primary">
-                                {selectedSymptoms.length} {t('symptomsSelected', { count: selectedSymptoms.length })}
+                                {t('symptomsSelected', { count: selectedSymptoms.length })}
                             </div>
                         )}
 
@@ -462,14 +452,7 @@ export default function SymptomEntry() {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {[
-                                { key: 'heartRate', label: 'Heart Rate', icon: Heart, unit: 'BPM', placeholder: '75', color: '#EF4444' },
-                                { key: 'bpSystolic', label: 'BP Systolic', icon: Activity, unit: 'mmHg', placeholder: '120', color: '#2563EB' },
-                                { key: 'bpDiastolic', label: 'BP Diastolic', icon: Activity, unit: 'mmHg', placeholder: '80', color: '#3B82F6' },
-                                { key: 'temperature', label: 'Temperature', icon: Thermometer, unit: '°C', placeholder: '37.0', color: '#F59E0B' },
-                                { key: 'spo2', label: 'SpO2', icon: Wind, unit: '%', placeholder: '97', color: '#14B8A6' },
-                                { key: 'age', label: 'Age', icon: AlertCircle, unit: 'years', placeholder: '30', color: '#8B5CF6' },
-                            ].map(({ key, label, icon: Icon, unit, placeholder, color }) => (
+                            {vitalFields.map(({ key, label, icon: Icon, unit, placeholder, color }) => (
                                 <div key={key} className="group">
                                     <label className="flex items-center gap-2 text-sm font-medium text-text-secondary mb-1.5">
                                         <Icon size={16} style={{ color }} /> {label}
@@ -525,11 +508,11 @@ export default function SymptomEntry() {
                                     {selectedSymptoms.map(id => {
                                         const symptom = SYMPTOMS.find(s => s.id === id);
                                         if (!symptom) return null;
-                                        const colors = categoryColors[symptom.category];
+                                        const styles = selectedStyles;
                                         return (
                                             <span key={id} className="px-3 py-1.5 rounded-lg text-xs font-medium"
-                                                style={{ background: colors.bg, color: colors.text }}>
-                                                {symptom.label}
+                                                style={{ background: styles.bg, color: styles.text, border: `1px solid ${styles.border}` }}>
+                                                {getSymptomLabel(symptom.id)}
                                             </span>
                                         );
                                     })}
@@ -539,12 +522,17 @@ export default function SymptomEntry() {
                             <div>
                                 <h3 className="text-sm font-semibold text-text-secondary mb-2">{t('vitals')}</h3>
                                 <div className="grid grid-cols-3 gap-3">
-                                    {Object.entries(vitals).filter(([, v]) => v).map(([key, value]) => (
-                                        <div key={key} className="p-2.5 rounded-lg bg-slate-50 text-center">
-                                            <p className="text-xs text-text-light capitalize">{key.replace(/([A-Z])/g, ' $1')}</p>
-                                            <p className="text-lg font-bold text-text-primary">{value}</p>
-                                        </div>
-                                    ))}
+                                    {Object.entries(vitals).filter(([, v]) => v).map(([key, value]) => {
+                                        const field = vitalFields.find((item) => item.key === key);
+                                        const label = field?.label || key;
+                                        const unit = field?.unit ? ` ${field.unit}` : '';
+                                        return (
+                                            <div key={key} className="p-2.5 rounded-lg bg-slate-50 text-center">
+                                                <p className="text-xs text-text-light">{label}</p>
+                                                <p className="text-lg font-bold text-text-primary">{value}{unit}</p>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         </div>
@@ -555,7 +543,7 @@ export default function SymptomEntry() {
 
                         <div className="flex justify-between mt-6">
                             <button onClick={() => setStep(2)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-text-secondary hover:bg-slate-100 transition-colors">
-                                <ChevronLeft size={18} /> Back
+                                <ChevronLeft size={18} /> {t('back')}
                             </button>
                             <button onClick={handleSubmit} disabled={loading} className="btn-primary">
                                 {loading ? (
@@ -571,3 +559,12 @@ export default function SymptomEntry() {
         </div>
     );
 }
+
+
+
+
+
+
+
+
+

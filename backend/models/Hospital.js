@@ -17,6 +17,8 @@ const hospitalSchema = new mongoose.Schema({
     ambulancesTotal: { type: Number, default: 5 },
     ambulancesAvailable: { type: Number, default: 5 },
     specialists: [{ type: String }],
+    servicesProvided: [{ type: String }],
+    contactEmail: { type: String },
     rating: { type: Number, default: 4.0 }
 }, { timestamps: true });
 

@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion';
-import { TrendingUp, Heart, Activity, Thermometer, Wind } from 'lucide-react';
+import { TrendingUp, Heart, Activity, Thermometer } from 'lucide-react';
 import {
     LineChart, Line, AreaChart, Area, BarChart, Bar,
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
+import { useAccessibility } from '../components/AccessibilityProvider';
 
 const weeklyData = [
     { day: 'Mon', heartRate: 72, bpSystolic: 120, bpDiastolic: 80, temp: 36.8, spo2: 98 },
@@ -21,6 +22,7 @@ const monthlyRisk = [
 ];
 
 export default function HealthTrends() {
+    const { t } = useAccessibility();
     const containerVariants = {
         hidden: { opacity: 0 },
         visible: { opacity: 1, transition: { staggerChildren: 0.1 } }
@@ -34,9 +36,9 @@ export default function HealthTrends() {
         <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
             <motion.div variants={itemVariants}>
                 <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
-                    <TrendingUp className="text-primary" size={24} /> Health Trends
+                    <TrendingUp className="text-primary" size={24} /> {t('healthTrends')}
                 </h1>
-                <p className="text-text-secondary mt-1">Track your vital signs over time</p>
+                <p className="text-text-secondary mt-1">{t('healthTrendsSubtitle')}</p>
             </motion.div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -44,7 +46,7 @@ export default function HealthTrends() {
                 <motion.div variants={itemVariants} className="stat-card">
                     <div className="flex items-center gap-2 mb-4">
                         <Heart size={18} className="text-red-500" />
-                        <h3 className="font-semibold text-text-primary">Heart Rate (BPM)</h3>
+                        <h3 className="font-semibold text-text-primary">{t('heartRate')} (BPM)</h3>
                     </div>
                     <ResponsiveContainer width="100%" height={220}>
                         <AreaChart data={weeklyData}>
@@ -67,7 +69,7 @@ export default function HealthTrends() {
                 <motion.div variants={itemVariants} className="stat-card">
                     <div className="flex items-center gap-2 mb-4">
                         <Activity size={18} className="text-blue-500" />
-                        <h3 className="font-semibold text-text-primary">Blood Pressure (mmHg)</h3>
+                        <h3 className="font-semibold text-text-primary">{t('bloodPressure')} (mmHg)</h3>
                     </div>
                     <ResponsiveContainer width="100%" height={220}>
                         <LineChart data={weeklyData}>
@@ -76,8 +78,8 @@ export default function HealthTrends() {
                             <YAxis tick={{ fill: '#94A3B8', fontSize: 12 }} axisLine={false} domain={[60, 140]} />
                             <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #E2E8F0' }} />
                             <Legend />
-                            <Line type="monotone" dataKey="bpSystolic" stroke="#2563EB" strokeWidth={2.5} dot={{ fill: '#2563EB' }} name="Systolic" />
-                            <Line type="monotone" dataKey="bpDiastolic" stroke="#93C5FD" strokeWidth={2.5} dot={{ fill: '#93C5FD' }} name="Diastolic" />
+                            <Line type="monotone" dataKey="bpSystolic" stroke="#2563EB" strokeWidth={2.5} dot={{ fill: '#2563EB' }} name={t('systolic')} />
+                            <Line type="monotone" dataKey="bpDiastolic" stroke="#93C5FD" strokeWidth={2.5} dot={{ fill: '#93C5FD' }} name={t('diastolic')} />
                         </LineChart>
                     </ResponsiveContainer>
                 </motion.div>
@@ -86,7 +88,7 @@ export default function HealthTrends() {
                 <motion.div variants={itemVariants} className="stat-card">
                     <div className="flex items-center gap-2 mb-4">
                         <Thermometer size={18} className="text-yellow-500" />
-                        <h3 className="font-semibold text-text-primary">Temperature (°C)</h3>
+                        <h3 className="font-semibold text-text-primary">{t('temperature')} (deg C)</h3>
                     </div>
                     <ResponsiveContainer width="100%" height={220}>
                         <AreaChart data={weeklyData}>
@@ -108,8 +110,8 @@ export default function HealthTrends() {
                 {/* Risk Score Trend */}
                 <motion.div variants={itemVariants} className="stat-card">
                     <div className="flex items-center gap-2 mb-4">
-                        <TrendingUp size={18} className="text-purple-500" />
-                        <h3 className="font-semibold text-text-primary">Monthly Risk Score (%)</h3>
+                        <TrendingUp size={18} className="text-amber-500" />
+                        <h3 className="font-semibold text-text-primary">{t('monthlyRiskScore')}</h3>
                     </div>
                     <ResponsiveContainer width="100%" height={220}>
                         <BarChart data={monthlyRisk}>
@@ -117,7 +119,7 @@ export default function HealthTrends() {
                             <XAxis dataKey="month" tick={{ fill: '#94A3B8', fontSize: 12 }} axisLine={false} />
                             <YAxis tick={{ fill: '#94A3B8', fontSize: 12 }} axisLine={false} />
                             <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #E2E8F0' }} />
-                            <Bar dataKey="risk" radius={[6, 6, 0, 0]} fill="#8B5CF6" barSize={30} />
+                            <Bar dataKey="risk" radius={[6, 6, 0, 0]} fill="#F59E0B" barSize={30} />
                         </BarChart>
                     </ResponsiveContainer>
                 </motion.div>
@@ -125,3 +127,4 @@ export default function HealthTrends() {
         </motion.div>
     );
 }
+

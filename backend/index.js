@@ -1,12 +1,13 @@
 const express = require('express');
 const cors = require('cors');
 const http = require('http');
+const path = require('path');
 const { Server } = require('socket.io');
 const connectDB = require('./config/db');
 const AmbulanceTracker = require('./socket/ambulanceTracker');
 
 // Load env
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const server = http.createServer(app);
@@ -20,6 +21,7 @@ const ambulanceTracker = new AmbulanceTracker(io);
 // Connect SMS service to Socket.IO for in-app notifications
 const smsService = require('./services/smsService');
 smsService.setSocketIO(io);
+console.log('SMS provider status:', smsService.getProviderStatus());
 
 // Make io and tracker available to routes
 app.set('io', io);
@@ -37,6 +39,9 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/diagnosis', require('./routes/diagnosis'));
 app.use('/api/hospitals', require('./routes/hospitals'));
 app.use('/api/emergency', require('./routes/emergency'));
+app.use('/api/sms', require('./routes/sms'));
+app.use('/api/consultations', require('./routes/consultations'));
+app.use('/api/chatbot', require('./routes/chatbot'));
 
 // Health check
 app.get('/api/health', (req, res) => {

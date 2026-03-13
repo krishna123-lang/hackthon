@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Stethoscope, Users, AlertTriangle, Clock, CheckCircle,
-    ChevronRight, Activity, FileText, Bell, Siren, X, MapPin
+    ChevronRight, Activity, Bell, Siren, X, MapPin
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import api from '../utils/api';
 import { getSocket } from '../utils/socket';
+import { useAccessibility } from '../components/AccessibilityProvider';
 
 const weeklyStats = [
     { day: 'Mon', emergency: 4, urgent: 6, routine: 12 },
@@ -15,16 +16,16 @@ const weeklyStats = [
     { day: 'Thu', emergency: 2, urgent: 7, routine: 14 },
     { day: 'Fri', emergency: 5, urgent: 9, routine: 11 },
     { day: 'Sat', emergency: 7, urgent: 4, routine: 8 },
-    { day: 'Sun', emergency: 3, urgent: 6, routine: 9 },
+    { day: 'Sun', emergency: 3, urgent: 6, routine: 9 }
 ];
 
 export default function DoctorDashboard() {
+    const { t, translateEnum } = useAccessibility();
     const [selectedPatient, setSelectedPatient] = useState(null);
     const [emergencies, setEmergencies] = useState([]);
     const [newAlert, setNewAlert] = useState(null);
     const [showAlert, setShowAlert] = useState(false);
 
-    // Load emergencies from API
     const fetchEmergencies = async () => {
         try {
             const res = await api.get('/emergency/active');
@@ -37,23 +38,17 @@ export default function DoctorDashboard() {
     useEffect(() => {
         fetchEmergencies();
 
-        // Socket.IO: listen for real-time emergency events
         const socket = getSocket();
 
         socket.on('emergency:new', (emergency) => {
-            console.log('🚨 Doctor Panel — New Emergency:', emergency);
-            // Add to top of list
-            setEmergencies(prev => [emergency, ...prev]);
-            // Show alert banner
+            setEmergencies((prev) => [emergency, ...prev]);
             setNewAlert(emergency);
             setShowAlert(true);
             setTimeout(() => setShowAlert(false), 15000);
         });
 
         socket.on('emergency:update', (emergency) => {
-            setEmergencies(prev => prev.map(e =>
-                e._id === emergency._id ? emergency : e
-            ));
+            setEmergencies((prev) => prev.map((item) => (item._id === emergency._id ? emergency : item)));
         });
 
         return () => {
@@ -62,55 +57,52 @@ export default function DoctorDashboard() {
         };
     }, []);
 
-    // Fix doctor name — avoid double "Dr." prefix
     const formatDoctorName = (name) => {
-        if (!name) return 'Pending';
+        if (!name) return t('pending');
         return name.startsWith('Dr.') ? name : `Dr. ${name}`;
     };
 
     const containerVariants = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.08 } } };
     const itemVariants = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } };
 
-    const emergencyCount = emergencies.filter(e => e.diagnosis?.riskLevel === 'Emergency').length;
-    const urgentCount = emergencies.filter(e => e.diagnosis?.riskLevel === 'Urgent').length;
+    const emergencyCount = emergencies.filter((item) => item.diagnosis?.riskLevel === 'Emergency').length;
+    const urgentCount = emergencies.filter((item) => item.diagnosis?.riskLevel === 'Urgent').length;
 
     const stats = [
-        { label: 'Active Cases', value: emergencies.length, icon: Users, color: '#2563EB', bg: '#DBEAFE' },
-        { label: 'Emergency Cases', value: emergencyCount, icon: AlertTriangle, color: '#EF4444', bg: '#FEE2E2' },
-        { label: 'Urgent Cases', value: urgentCount, icon: Clock, color: '#F59E0B', bg: '#FEF3C7' },
-        { label: 'Resolved Today', value: Math.max(0, 12 - emergencies.length), icon: CheckCircle, color: '#10B981', bg: '#D1FAE5' },
+        { label: t('activeCases'), value: emergencies.length, icon: Users, color: '#2563EB', bg: '#DBEAFE' },
+        { label: t('emergencyCases'), value: emergencyCount, icon: AlertTriangle, color: '#EF4444', bg: '#FEE2E2' },
+        { label: t('urgentCases'), value: urgentCount, icon: Clock, color: '#F59E0B', bg: '#FEF3C7' },
+        { label: t('resolvedToday'), value: Math.max(0, 12 - emergencies.length), icon: CheckCircle, color: '#10B981', bg: '#D1FAE5' }
     ];
 
     return (
         <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
-            {/* Real-time Emergency Alert Banner */}
             <AnimatePresence>
                 {showAlert && newAlert && (
                     <motion.div
                         initial={{ opacity: 0, y: -60, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -60, scale: 0.95 }}
-                        className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-xl"
+                        className="fixed top-4 left-1/2 z-50 w-[90%] max-w-xl -translate-x-1/2"
                     >
-                        <div className="p-4 rounded-2xl text-white shadow-2xl"
-                            style={{ background: 'linear-gradient(135deg, #DC2626, #EF4444)' }}>
+                        <div className="rounded-2xl p-4 text-white shadow-2xl" style={{ background: 'linear-gradient(135deg, #DC2626, #EF4444)' }}>
                             <div className="flex items-start justify-between">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center animate-pulse">
+                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 animate-pulse">
                                         <Siren size={22} />
                                     </div>
                                     <div>
-                                        <p className="font-bold text-lg">🚨 New Emergency Patient!</p>
+                                        <p className="text-lg font-bold">{t('newEmergencyPatient')}</p>
                                         <p className="text-red-100">
-                                            <span className="font-semibold text-white">{newAlert.patientName}</span> —{' '}
-                                            {newAlert.diagnosis?.prediction} (Risk: {Math.round((newAlert.diagnosis?.riskScore || 0) * 100)}%)
+                                            <span className="font-semibold text-white">{newAlert.patientName}</span>{' '}
+                                            - {newAlert.diagnosis?.prediction} ({t('risk')}: {Math.round((newAlert.diagnosis?.riskScore || 0) * 100)}%)
                                         </p>
-                                        <p className="text-red-200 text-sm mt-1">
-                                            Assigned: {formatDoctorName(newAlert.assignedDoctorName)} • {newAlert.bedType} Bed
+                                        <p className="mt-1 text-sm text-red-200">
+                                            {t('assigned')}: {formatDoctorName(newAlert.assignedDoctorName)} - {newAlert.bedType} {t('bedType')}
                                         </p>
                                     </div>
                                 </div>
-                                <button onClick={() => setShowAlert(false)} className="p-1 rounded-lg hover:bg-white/20">
+                                <button onClick={() => setShowAlert(false)} className="rounded-lg p-1 hover:bg-white/20">
                                     <X size={18} />
                                 </button>
                             </div>
@@ -121,22 +113,21 @@ export default function DoctorDashboard() {
 
             <motion.div variants={itemVariants} className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
-                        <Stethoscope className="text-teal" size={24} /> Doctor Panel
+                    <h1 className="flex items-center gap-2 text-2xl font-bold text-text-primary">
+                        <Stethoscope className="text-teal" size={24} /> {t('doctorPanelNav')}
                     </h1>
-                    <p className="text-text-secondary mt-1">Manage your patients and emergency cases</p>
+                    <p className="mt-1 text-text-secondary">{t('managePatientsEmergencyCases')}</p>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-text-light">
-                    <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    Live Updates Active
+                    <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                    {t('liveUpdatesActive')}
                 </div>
             </motion.div>
 
-            {/* Stats */}
-            <motion.div variants={itemVariants} className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <motion.div variants={itemVariants} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {stats.map((stat) => (
                     <motion.div key={stat.label} variants={itemVariants} whileHover={{ y: -4 }} className="stat-card">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ background: stat.bg }}>
+                        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: stat.bg }}>
                             <stat.icon size={20} style={{ color: stat.color }} />
                         </div>
                         <p className="text-2xl font-bold text-text-primary">{stat.value}</p>
@@ -145,55 +136,55 @@ export default function DoctorDashboard() {
                 ))}
             </motion.div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Patient Queue — Real emergencies from API */}
-                <motion.div variants={itemVariants} className="lg:col-span-2 stat-card">
-                    <h3 className="font-semibold text-text-primary mb-4 flex items-center gap-2">
-                        <Users size={18} className="text-primary" /> Patient Queue (Live)
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <motion.div variants={itemVariants} className="stat-card lg:col-span-2">
+                    <h3 className="mb-4 flex items-center gap-2 font-semibold text-text-primary">
+                        <Users size={18} className="text-primary" /> {t('patientQueueLive')}
                         {emergencies.length > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-primary text-xs font-bold">{emergencies.length}</span>
+                            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-primary">{emergencies.length}</span>
                         )}
                     </h3>
 
                     {emergencies.length === 0 ? (
-                        <div className="text-center py-10 text-text-secondary">
-                            <Bell size={40} className="mx-auto text-slate-300 mb-3" />
-                            <p className="font-medium">No active patients</p>
-                            <p className="text-sm text-text-light mt-1">New emergencies will appear here in real-time</p>
+                        <div className="py-10 text-center text-text-secondary">
+                            <Bell size={40} className="mx-auto mb-3 text-slate-300" />
+                            <p className="font-medium">{t('noActivePatients')}</p>
+                            <p className="mt-1 text-sm text-text-light">{t('newEmergenciesAppearRealtime')}</p>
                         </div>
                     ) : (
                         <div className="space-y-2">
-                            {emergencies.map((patient, idx) => (
+                            {emergencies.map((patient, index) => (
                                 <motion.div
-                                    key={patient._id || idx}
+                                    key={patient._id || index}
                                     initial={{ opacity: 0, x: -20 }}
                                     animate={{ opacity: 1, x: 0 }}
-                                    transition={{ delay: idx * 0.05 }}
+                                    transition={{ delay: index * 0.05 }}
                                     whileHover={{ x: 4 }}
                                     onClick={() => setSelectedPatient(selectedPatient?._id === patient._id ? null : patient)}
-                                    className={`p-4 rounded-xl border cursor-pointer transition-all ${selectedPatient?._id === patient._id ? 'border-primary bg-blue-50/50' : 'border-slate-100 hover:border-primary/20'
-                                        }`}
+                                    className={`cursor-pointer rounded-xl border p-4 transition-all ${selectedPatient?._id === patient._id ? 'border-primary bg-blue-50/50' : 'border-slate-100 hover:border-primary/20'}`}
                                 >
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold"
+                                            <div
+                                                className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white"
                                                 style={{
-                                                    background: patient.diagnosis?.riskLevel === 'Emergency' ? 'linear-gradient(135deg, #EF4444, #DC2626)' :
-                                                        patient.diagnosis?.riskLevel === 'Urgent' ? 'linear-gradient(135deg, #F59E0B, #D97706)' :
-                                                            'linear-gradient(135deg, #10B981, #059669)'
-                                                }}>
+                                                    background: patient.diagnosis?.riskLevel === 'Emergency'
+                                                        ? 'linear-gradient(135deg, #EF4444, #DC2626)'
+                                                        : patient.diagnosis?.riskLevel === 'Urgent'
+                                                            ? 'linear-gradient(135deg, #F59E0B, #D97706)'
+                                                            : 'linear-gradient(135deg, #10B981, #059669)'
+                                                }}
+                                            >
                                                 {(patient.patientName || 'P')[0]}
                                             </div>
                                             <div>
-                                                <p className="font-medium text-sm">{patient.patientName || 'Patient'}</p>
-                                                <p className="text-xs text-text-secondary">{patient.diagnosis?.prediction || 'Pending'}</p>
+                                                <p className="text-sm font-medium">{patient.patientName || t('patient')}</p>
+                                                <p className="text-xs text-text-secondary">{patient.diagnosis?.prediction || t('pending')}</p>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-3">
-                                            <span className={`risk-badge ${patient.diagnosis?.riskLevel === 'Emergency' ? 'risk-emergency' :
-                                                    patient.diagnosis?.riskLevel === 'Urgent' ? 'risk-urgent' : 'risk-routine'
-                                                }`}>
-                                                {patient.diagnosis?.riskLevel || 'Unknown'}
+                                            <span className={`risk-badge ${patient.diagnosis?.riskLevel === 'Emergency' ? 'risk-emergency' : patient.diagnosis?.riskLevel === 'Urgent' ? 'risk-urgent' : 'risk-routine'}`}>
+                                                {translateEnum('status', patient.diagnosis?.riskLevel || 'pending')}
                                             </span>
                                             <span className="text-xs text-text-light">
                                                 {patient.createdAt ? new Date(patient.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
@@ -202,60 +193,55 @@ export default function DoctorDashboard() {
                                         </div>
                                     </div>
 
-                                    {/* Expanded Details */}
                                     <AnimatePresence>
                                         {selectedPatient?._id === patient._id && (
                                             <motion.div
                                                 initial={{ opacity: 0, height: 0 }}
                                                 animate={{ opacity: 1, height: 'auto' }}
                                                 exit={{ opacity: 0, height: 0 }}
-                                                className="mt-4 pt-4 border-t border-slate-100"
+                                                className="mt-4 border-t border-slate-100 pt-4"
                                             >
-                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                                                    <div className="text-center p-2.5 bg-slate-50 rounded-lg">
-                                                        <p className="text-xs text-text-light">Risk Score</p>
-                                                        <p className="font-bold text-sm text-emergency">{Math.round((patient.diagnosis?.riskScore || 0) * 100)}%</p>
+                                                <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                                                    <div className="rounded-lg bg-slate-50 p-2.5 text-center">
+                                                        <p className="text-xs text-text-light">{t('riskScore')}</p>
+                                                        <p className="text-sm font-bold text-emergency">{Math.round((patient.diagnosis?.riskScore || 0) * 100)}%</p>
                                                     </div>
-                                                    <div className="text-center p-2.5 bg-slate-50 rounded-lg">
-                                                        <p className="text-xs text-text-light">Bed Type</p>
-                                                        <p className="font-bold text-sm">{patient.bedType || 'N/A'}</p>
+                                                    <div className="rounded-lg bg-slate-50 p-2.5 text-center">
+                                                        <p className="text-xs text-text-light">{t('bedType')}</p>
+                                                        <p className="text-sm font-bold">{patient.bedType || 'N/A'}</p>
                                                     </div>
-                                                    <div className="text-center p-2.5 bg-slate-50 rounded-lg">
-                                                        <p className="text-xs text-text-light">🚑 Ambulance</p>
-                                                        <p className="font-bold text-sm">{patient.ambulanceVehicle || 'N/A'}</p>
+                                                    <div className="rounded-lg bg-slate-50 p-2.5 text-center">
+                                                        <p className="text-xs text-text-light">{t('ambulance')}</p>
+                                                        <p className="text-sm font-bold">{patient.ambulanceVehicle || 'N/A'}</p>
                                                     </div>
-                                                    <div className="text-center p-2.5 bg-slate-50 rounded-lg">
-                                                        <p className="text-xs text-text-light">ETA</p>
-                                                        <p className="font-bold text-sm">{patient.estimatedArrival || '—'} min</p>
+                                                    <div className="rounded-lg bg-slate-50 p-2.5 text-center">
+                                                        <p className="text-xs text-text-light">{t('eta')}</p>
+                                                        <p className="text-sm font-bold">{patient.estimatedArrival || '-'} min</p>
                                                     </div>
                                                 </div>
-                                                <div className="text-xs text-text-secondary mb-3">
-                                                    <p><MapPin size={10} className="inline" /> Hospital: <span className="font-medium">{patient.assignedHospitalName}</span></p>
-                                                    <p>👨‍⚕️ Doctor: <span className="font-medium">{formatDoctorName(patient.assignedDoctorName)}</span></p>
-                                                    <p>🚑 Status: <span className="font-medium capitalize">{patient.ambulanceStatus}</span></p>
+                                                <div className="mb-3 text-xs text-text-secondary">
+                                                    <p><MapPin size={10} className="inline" /> {t('hospital')}: <span className="font-medium">{patient.assignedHospitalName}</span></p>
+                                                    <p>{t('doctor')}: <span className="font-medium">{formatDoctorName(patient.assignedDoctorName)}</span></p>
+                                                    <p>{t('status')}: <span className="font-medium capitalize">{translateEnum('status', patient.ambulanceStatus || 'pending')}</span></p>
                                                 </div>
                                                 <div className="flex gap-2">
                                                     <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            api.put(`/emergency/${patient._id}/status`, { status: 'in-progress' })
-                                                                .then(() => fetchEmergencies())
-                                                                .catch(err => console.error(err));
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            api.put(`/emergency/${patient._id}/status`, { status: 'in-progress' }).then(() => fetchEmergencies()).catch((err) => console.error(err));
                                                         }}
-                                                        className="btn-primary text-xs py-2 px-3"
+                                                        className="btn-primary px-3 py-2 text-xs"
                                                     >
-                                                        <CheckCircle size={14} /> Accept Case
+                                                        <CheckCircle size={14} /> {t('acceptCase')}
                                                     </button>
                                                     <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            api.put(`/emergency/${patient._id}/status`, { status: 'resolved', ambulanceStatus: 'arrived' })
-                                                                .then(() => fetchEmergencies())
-                                                                .catch(err => console.error(err));
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            api.put(`/emergency/${patient._id}/status`, { status: 'resolved', ambulanceStatus: 'arrived' }).then(() => fetchEmergencies()).catch((err) => console.error(err));
                                                         }}
-                                                        className="px-3 py-2 rounded-lg bg-green-50 text-xs font-medium text-green-700 hover:bg-green-100 transition-colors flex items-center gap-1"
+                                                        className="flex items-center gap-1 rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-700 transition-colors hover:bg-green-100"
                                                     >
-                                                        <CheckCircle size={14} /> Mark Resolved
+                                                        <CheckCircle size={14} /> {t('markResolved')}
                                                     </button>
                                                 </div>
                                             </motion.div>
@@ -267,10 +253,9 @@ export default function DoctorDashboard() {
                     )}
                 </motion.div>
 
-                {/* Weekly Case Distribution Chart */}
                 <motion.div variants={itemVariants} className="stat-card">
-                    <h3 className="font-semibold text-text-primary mb-4 flex items-center gap-2">
-                        <Activity size={18} className="text-teal" /> Weekly Cases
+                    <h3 className="mb-4 flex items-center gap-2 font-semibold text-text-primary">
+                        <Activity size={18} className="text-teal" /> {t('weeklyCases')}
                     </h3>
                     <ResponsiveContainer width="100%" height={280}>
                         <BarChart data={weeklyStats}>
@@ -279,35 +264,34 @@ export default function DoctorDashboard() {
                             <YAxis tick={{ fill: '#94A3B8', fontSize: 11 }} axisLine={false} />
                             <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #E2E8F0' }} />
                             <Legend />
-                            <Bar dataKey="emergency" stackId="a" fill="#EF4444" name="Emergency" />
-                            <Bar dataKey="urgent" stackId="a" fill="#F59E0B" name="Urgent" />
-                            <Bar dataKey="routine" stackId="a" fill="#10B981" name="Routine" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="emergency" stackId="a" fill="#EF4444" name={t('status_emergency')} />
+                            <Bar dataKey="urgent" stackId="a" fill="#F59E0B" name={t('status_urgent')} />
+                            <Bar dataKey="routine" stackId="a" fill="#10B981" name={t('status_routine')} radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
                 </motion.div>
             </div>
 
-            {/* Emergency Alerts Section */}
             {emergencyCount > 0 && (
                 <motion.div variants={itemVariants} className="stat-card border-2 border-red-100">
-                    <h3 className="font-semibold text-emergency mb-4 flex items-center gap-2">
-                        <AlertTriangle size={18} /> Critical Emergency Alerts
-                        <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold">{emergencyCount}</span>
+                    <h3 className="mb-4 flex items-center gap-2 font-semibold text-emergency">
+                        <AlertTriangle size={18} /> {t('criticalEmergencyAlerts')}
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">{emergencyCount}</span>
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {emergencies.filter(p => p.diagnosis?.riskLevel === 'Emergency').map((p, i) => (
-                            <div key={p._id || i} className="p-4 rounded-xl bg-red-50 border border-red-100">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        {emergencies.filter((item) => item.diagnosis?.riskLevel === 'Emergency').map((item, index) => (
+                            <div key={item._id || index} className="rounded-xl border border-red-100 bg-red-50 p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
-                                        <p className="font-semibold text-red-800">{p.patientName}</p>
-                                        <p className="text-sm text-red-600">{p.diagnosis?.prediction} — Risk: {Math.round((p.diagnosis?.riskScore || 0) * 100)}%</p>
-                                        <p className="text-xs text-red-400 mt-1">{p.assignedHospitalName} • {formatDoctorName(p.assignedDoctorName)}</p>
+                                        <p className="font-semibold text-red-800">{item.patientName}</p>
+                                        <p className="text-sm text-red-600">{item.diagnosis?.prediction} - {t('risk')}: {Math.round((item.diagnosis?.riskScore || 0) * 100)}%</p>
+                                        <p className="mt-1 text-xs text-red-400">{item.assignedHospitalName} - {formatDoctorName(item.assignedDoctorName)}</p>
                                     </div>
                                     <button
-                                        onClick={() => api.put(`/emergency/${p._id}/status`, { status: 'in-progress' }).then(() => fetchEmergencies())}
-                                        className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors"
+                                        onClick={() => api.put(`/emergency/${item._id}/status`, { status: 'in-progress' }).then(() => fetchEmergencies())}
+                                        className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-red-700"
                                     >
-                                        Respond
+                                        {t('respond')}
                                     </button>
                                 </div>
                             </div>

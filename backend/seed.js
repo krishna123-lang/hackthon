@@ -4,6 +4,7 @@ const Hospital = require('./models/Hospital');
 const Doctor = require('./models/Doctor');
 const Ambulance = require('./models/Ambulance');
 const User = require('./models/User');
+const DoctorAvailability = require('./models/DoctorAvailability');
 
 const connectDB = require('./config/db');
 
@@ -97,6 +98,7 @@ const seedDB = async () => {
         await Doctor.deleteMany({});
         await Ambulance.deleteMany({});
         await User.deleteMany({});
+        await DoctorAvailability.deleteMany({});
 
         console.log('Cleared existing data');
 
@@ -119,7 +121,10 @@ const seedDB = async () => {
                     maxPatients: 5,
                     phone: `+91-98765${String(43200 + idx * 3 + i).padStart(5, '0')}`,
                     experience: doctorNames[docIdx].exp,
-                    rating: (3.5 + Math.random() * 1.5).toFixed(1)
+                    consultationFee: 400 + docIdx * 75,
+                    bio: `${doctorNames[docIdx].name} offers online consultations for rural and remote patients.`,
+                    languages: ['English', 'Hindi', idx % 2 === 0 ? 'Telugu' : 'Tamil'],
+                    rating: Number((3.5 + Math.random() * 1.5).toFixed(1))
                 });
             }
         });
@@ -175,6 +180,16 @@ const seedDB = async () => {
         ];
         const createdUsers = await User.insertMany(demoUsers);
         console.log(`Created ${createdUsers.length} demo users`);
+
+        const demoDoctorUser = createdUsers.find((user) => user.role === 'doctor');
+        const seededDoctor = await Doctor.findOne({ name: demoDoctorUser.name });
+        if (seededDoctor) {
+            seededDoctor.user = demoDoctorUser._id;
+            await seededDoctor.save();
+        }
+
+
+        console.log('No pre-seeded slots — doctors will create their own availability from their dashboard.');
 
         console.log('\n--- Demo Credentials ---');
         console.log('Patient: patient@demo.com / password123');

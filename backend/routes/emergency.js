@@ -120,7 +120,9 @@ router.post('/trigger', protect, async (req, res) => {
                 ambulanceVehicle: selectedAmbulance?.vehicleNumber,
                 estimatedArrival: eta,
                 diagnosis,
-                bedType
+                bedType,
+                patientLat,
+                patientLng
             });
         } catch (smsErr) {
             console.error('SMS alert error (non-fatal):', smsErr.message);

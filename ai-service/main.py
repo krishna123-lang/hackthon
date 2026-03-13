@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import model as disease_model
 import symptom_interpreter
 import diagnosis_explainer
+import chatbot
 
 
 @asynccontextmanager
@@ -64,6 +65,9 @@ class ExplainRequest(BaseModel):
 class AutocompleteRequest(BaseModel):
     text: str
 
+class ChatbotRequest(BaseModel):
+    message: str
+
 
 # === Endpoints ===
 
@@ -93,7 +97,7 @@ async def predict(request: PredictionRequest):
 @app.post("/ai/interpretSymptoms")
 async def interpret_symptoms(request: InterpretRequest):
     """
-    Convert free-text symptom description → structured symptom codes.
+    Convert free-text symptom description to structured symptom codes.
     Supports English and basic Hindi terms.
     """
     result = symptom_interpreter.interpret_symptoms(request.text)
@@ -119,10 +123,18 @@ async def explain_diagnosis(request: ExplainRequest):
 @app.post("/ai/autocomplete")
 async def autocomplete(request: AutocompleteRequest):
     """
-    Smart symptom autocomplete — returns matching suggestions for partial text.
+    Smart symptom autocomplete - returns matching suggestions for partial text.
     """
     suggestions = symptom_interpreter.autocomplete_symptoms(request.text)
     return {"suggestions": suggestions}
+
+
+@app.post("/ai/chatbot")
+async def precaution_chatbot(request: ChatbotRequest):
+    """
+    Precaution chatbot - returns general precautions and suggestions.
+    """
+    return chatbot.build_chatbot_response(request.message)
 
 
 if __name__ == "__main__":

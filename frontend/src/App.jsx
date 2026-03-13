@@ -11,6 +11,11 @@ import HealthTrends from './pages/HealthTrends';
 import HospitalDashboard from './pages/HospitalDashboard';
 import DoctorDashboard from './pages/DoctorDashboard';
 import HealthVisualization from './pages/HealthVisualization';
+import PatientConsultations from './pages/PatientConsultations';
+import DoctorConsultations from './pages/DoctorConsultations';
+import AdminConsultations from './pages/AdminConsultations';
+import ChatbotPage from './pages/ChatbotPage';
+import UserProfile from './pages/UserProfile';
 import './index.css';
 import AccessibilityProvider from './components/AccessibilityProvider';
 import NotificationToast from './components/NotificationToast';
@@ -46,8 +51,13 @@ function AppRoutes() {
         <Route path="/emergency/:id" element={<EmergencyView />} />
         <Route path="/health-trends" element={<HealthTrends />} />
         <Route path="/visualization" element={<HealthVisualization />} />
+        <Route path="/consultations" element={<ProtectedRoute roles={['patient']}><PatientConsultations /></ProtectedRoute>} />
+        <Route path="/profile" element={<UserProfile />} />
+        <Route path="/chatbot" element={<ProtectedRoute roles={['patient']}><ChatbotPage /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute roles={['admin']}><HospitalDashboard /></ProtectedRoute>} />
+        <Route path="/admin/consultations" element={<ProtectedRoute roles={['admin']}><AdminConsultations /></ProtectedRoute>} />
         <Route path="/doctor" element={<ProtectedRoute roles={['doctor']}><DoctorDashboard /></ProtectedRoute>} />
+        <Route path="/doctor/consultations" element={<ProtectedRoute roles={['doctor']}><DoctorConsultations /></ProtectedRoute>} />
       </Route>
     </Routes>
   );
@@ -58,6 +68,7 @@ export default function App() {
     <BrowserRouter>
       <AccessibilityProvider>
         <AuthProvider>
+          <div id="google_translate_element" style={{ display: 'none' }} />
           <NotificationToast />
           <AppRoutes />
         </AuthProvider>

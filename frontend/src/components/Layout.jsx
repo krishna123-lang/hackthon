@@ -1,46 +1,44 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    LayoutDashboard, Stethoscope, Activity, AlertTriangle,
-    TrendingUp, Heart, Building2, LogOut, User, Menu, X, Cpu,
-    Wifi, WifiOff, Volume2, Eye, Phone, Globe
+    LayoutDashboard, Stethoscope, Activity, TrendingUp, Heart, Building2, MessageCircle,
+    LogOut, Menu, X, Cpu, Volume2, Eye, Phone, Globe, Video, UserRound, Settings
 } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from './AccessibilityProvider';
-
-const patientLinks = [
-    { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/symptoms', icon: Stethoscope, label: 'Symptom Check' },
-    { to: '/health-trends', icon: TrendingUp, label: 'Health Trends' },
-    { to: '/visualization', icon: Heart, label: '3D Health View' },
-];
-
-const adminLinks = [
-    { to: '/admin', icon: Building2, label: 'Hospital Dashboard' },
-];
-
-const doctorLinks = [
-    { to: '/doctor', icon: Activity, label: 'Doctor Panel' },
-];
+import ChatbotWidget from './ChatbotWidget';
 
 export default function Layout() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const { settings, updateSetting, isOnline, t } = useAccessibility();
 
-    // Translated nav links
-    const patientLinksT = [
+    const patientLinks = [
         { to: '/dashboard', icon: LayoutDashboard, label: t('dashboard') },
         { to: '/symptoms', icon: Stethoscope, label: t('symptomCheck') },
+        { to: '/consultations', icon: Video, label: t('patientAppointmentsNav') },
         { to: '/health-trends', icon: TrendingUp, label: t('healthTrends') },
         { to: '/visualization', icon: Heart, label: t('healthView') },
+        { to: '/profile', icon: UserRound, label: t('profile') },
+        { to: '/chatbot', icon: MessageCircle, label: t('chatbot') }
     ];
-    const adminLinksT = [{ to: '/admin', icon: Building2, label: t('dashboard') }];
-    const doctorLinksT = [{ to: '/doctor', icon: Activity, label: t('dashboard') }];
 
-    const links = user?.role === 'admin' ? adminLinksT : user?.role === 'doctor' ? doctorLinksT : patientLinksT;
+    const adminLinks = [
+        { to: '/admin', icon: Building2, label: t('hospitalDashboardNav') },
+        { to: '/admin/consultations', icon: Video, label: t('patientAppointmentsNav') },
+        { to: '/profile', icon: UserRound, label: t('profile') }
+    ];
+
+    const doctorLinks = [
+        { to: '/doctor', icon: Activity, label: t('doctorPanelNav') },
+        { to: '/doctor/consultations', icon: Video, label: t('doctorConsultationsNav') },
+        { to: '/profile', icon: UserRound, label: t('profile') }
+    ];
+
+    const links = user?.role === 'admin' ? adminLinks : user?.role === 'doctor' ? doctorLinks : patientLinks;
 
     const handleLogout = () => {
         logout();
@@ -49,37 +47,37 @@ export default function Layout() {
 
     return (
         <div className="flex min-h-screen">
-            {/* Sidebar */}
             <motion.aside
                 initial={{ x: -280 }}
                 animate={{ x: sidebarOpen ? 0 : -280 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="fixed top-0 left-0 h-full w-[280px] z-40"
+                className="fixed top-0 left-0 z-40 h-full w-[280px] flex flex-col"
                 style={{
-                    background: 'linear-gradient(180deg, #0F172A 0%, #1E293B 100%)',
-                    borderRight: '1px solid rgba(255,255,255,0.05)'
+                    background: 'linear-gradient(180deg, #E6F4F1 0%, #DCE9F7 100%)',
+                    borderRight: '1px solid #C7D7E2'
                 }}
             >
-                <div className="p-6">
-                    <div className="flex items-center gap-3 mb-8">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                            style={{ background: 'linear-gradient(135deg, #2563EB, #14B8A6)' }}>
+                <div className="p-6 flex-1 overflow-y-auto">
+                    <div className="mb-8 flex items-center gap-3">
+                        <div
+                            className="flex h-10 w-10 items-center justify-center rounded-xl"
+                            style={{ background: 'linear-gradient(135deg, #0F766E, #2563EB)' }}
+                        >
                             <Cpu size={22} className="text-white" />
                         </div>
                         <div>
-                            <h1 className="text-white font-bold text-lg">MedAI</h1>
-                            <p className="text-slate-400 text-xs">Rural HealthTech</p>
+                            <h1 className="text-lg font-bold text-slate-900">MedAI</h1>
+                            <p className="text-xs text-slate-500">{t('ruralHealthTech')}</p>
                         </div>
                     </div>
 
-                    <nav className="flex flex-col gap-1">
+                    <p className="mb-2 text-[10px] uppercase tracking-[0.2em] text-slate-500">Navigation</p>
+                    <nav className="flex flex-col gap-1 pb-6">
                         {links.map(({ to, icon: Icon, label }) => (
                             <NavLink
                                 key={to}
                                 to={to}
-                                className={({ isActive }) =>
-                                    `sidebar-link ${isActive ? 'active' : ''}`
-                                }
+                                className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                             >
                                 <Icon size={20} />
                                 {label}
@@ -88,77 +86,112 @@ export default function Layout() {
                     </nav>
                 </div>
 
-                <div className="absolute bottom-0 left-0 right-0 p-6 border-t border-slate-700/50">
-                    <div className="flex items-center gap-3 mb-4">
-                        <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-bold"
-                            style={{ background: 'linear-gradient(135deg, #2563EB, #7C3AED)' }}>
-                            {user?.name?.[0]?.toUpperCase() || 'U'}
-                        </div>
-                        <div>
-                            <p className="text-white text-sm font-medium">{user?.name}</p>
-                            <p className="text-slate-400 text-xs capitalize">{user?.role}</p>
-                        </div>
-                    </div>
-                    <button onClick={handleLogout}
-                        className="sidebar-link w-full text-red-400 hover:text-red-300 hover:bg-red-500/10">
-                        <LogOut size={18} /> Sign Out
-                    </button>
+                <div className="border-t border-slate-200 p-6">
+                    <div className="space-y-3">
+                        <button
+                            onClick={() => setSettingsOpen((prev) => !prev)}
+                            className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            <span className="flex items-center gap-2">
+                                <Settings size={12} />
+                                {t('accessibility')}
+                            </span>
+                            <span className="text-[10px] text-slate-400">{settingsOpen ? 'Hide' : 'Open'}</span>
+                        </button>
 
-                    {/* Accessibility Controls */}
-                    <div className="mt-4 pt-3 border-t border-slate-700/50">
-                        <p className="text-slate-500 text-[10px] uppercase tracking-wider mb-2">Accessibility</p>
-                        <div className="space-y-1.5">
-                            <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                                <span className="flex items-center gap-1.5"><Eye size={12} /> Low Bandwidth</span>
-                                <input type="checkbox" checked={settings.lowBandwidth}
-                                    onChange={e => updateSetting('lowBandwidth', e.target.checked)}
-                                    className="accent-teal-400 w-3.5 h-3.5" />
-                            </label>
-                            <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                                <span className="flex items-center gap-1.5"><Volume2 size={12} /> Voice Guide</span>
-                                <input type="checkbox" checked={settings.voiceGuidance}
-                                    onChange={e => updateSetting('voiceGuidance', e.target.checked)}
-                                    className="accent-teal-400 w-3.5 h-3.5" />
-                            </label>
-                            <div className="flex items-center justify-between text-xs text-slate-300">
-                                <span className="flex items-center gap-1.5"><Globe size={12} /> Language</span>
-                                <select value={settings.language}
-                                    onChange={e => updateSetting('language', e.target.value)}
-                                    className="bg-slate-700 text-white text-[10px] rounded px-1 py-0.5 border-0">
-                                    <option value="en">English</option>
-                                    <option value="hi">Hindi</option>
-                                    <option value="te">Telugu</option>
-                                </select>
+                        {settingsOpen && (
+                            <div className="rounded-lg border border-slate-200 bg-white px-3 py-3 space-y-3">
+                                <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+                                    <div
+                                        className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white"
+                                        style={{ background: 'linear-gradient(135deg, #0F766E, #2563EB)' }}
+                                    >
+                                        {user?.name?.[0]?.toUpperCase() || 'U'}
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-slate-900">{user?.name}</p>
+                                        <p className="text-xs capitalize text-slate-500">{t(user?.role || 'patient')}</p>
+                                    </div>
+                                </div>
+
+                                <label className="flex cursor-pointer items-center justify-between text-xs text-slate-600">
+                                    <span className="flex items-center gap-1.5"><Eye size={12} /> {t('lowBandwidth')}</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.lowBandwidth}
+                                        onChange={(event) => updateSetting('lowBandwidth', event.target.checked)}
+                                        className="h-3.5 w-3.5 accent-teal-600"
+                                    />
+                                </label>
+                                <label className="flex cursor-pointer items-center justify-between text-xs text-slate-600">
+                                    <span className="flex items-center gap-1.5"><Volume2 size={12} /> {t('voiceGuide')}</span>
+                                    <input
+                                        type="checkbox"
+                                        checked={settings.voiceGuidance}
+                                        onChange={(event) => updateSetting('voiceGuidance', event.target.checked)}
+                                        className="h-3.5 w-3.5 accent-teal-600"
+                                    />
+                                </label>
+                                <div className="flex items-center justify-between text-xs text-slate-600">
+                                    <span className="flex items-center gap-1.5"><Globe size={12} /> {t('language')}</span>
+                                    <select
+                                        value={settings.language}
+                                        onChange={(event) => updateSetting('language', event.target.value)}
+                                        className="rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] text-slate-700"
+                                    >
+                                        <option value="en">{t('english')}</option>
+                                        <option value="hi">{t('hindi')}</option>
+                                        <option value="te">{t('telugu')}</option>
+                                    </select>
+                                </div>
+
+                                <button
+                                    onClick={handleLogout}
+                                    className="w-full rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                >
+                                    <span className="inline-flex items-center gap-2">
+                                        <LogOut size={14} /> {t('signOut')}
+                                    </span>
+                                </button>
                             </div>
-                        </div>
-                        <a href="tel:108" className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors">
-                            <Phone size={12} /> Emergency 108
+                        )}
+
+                        <a
+                            href="tel:108"
+                            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-red-600 py-2 text-xs font-medium text-white transition-colors hover:bg-red-700"
+                        >
+                            <Phone size={12} /> {t('emergency108')}
                         </a>
                     </div>
                 </div>
             </motion.aside>
 
-            {/* Main Content */}
             <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-[280px]' : 'ml-0'}`}>
-                {/* Top Bar */}
-                <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/70 border-b border-slate-200/50">
+                <header className="sticky top-0 z-30 border-b border-slate-200/50 bg-white/70 backdrop-blur-xl">
                     <div className="flex items-center justify-between px-6 py-3">
-                        <button onClick={() => setSidebarOpen(!sidebarOpen)}
-                            className="p-2 rounded-lg hover:bg-slate-100 transition-colors">
+                        <button
+                            onClick={() => setSidebarOpen(!sidebarOpen)}
+                            className="rounded-lg p-2 transition-colors hover:bg-slate-100"
+                        >
                             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
                         </button>
                         <div className="flex items-center gap-4">
-                            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${isOnline ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-                                <div className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
+                            <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${isOnline ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
+                                <div className={`h-2 w-2 rounded-full ${isOnline ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
                                 <span className={`text-xs font-medium ${isOnline ? 'text-green-700' : 'text-red-700'}`}>
-                                    {isOnline ? 'Online' : 'Offline'}
+                                    {isOnline ? t('online') : t('offline')}
                                 </span>
                             </div>
+                            <a
+                                href="tel:108"
+                                className="hidden items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 sm:flex"
+                            >
+                                <Phone size={14} /> {t('emergency108')}
+                            </a>
                         </div>
                     </div>
                 </header>
 
-                {/* Page Content */}
                 <main className="p-6">
                     <AnimatePresence mode="wait">
                         <motion.div
@@ -172,6 +205,7 @@ export default function Layout() {
                     </AnimatePresence>
                 </main>
             </div>
+            {user?.role === 'patient' && <ChatbotWidget />}
         </div>
     );
 }
