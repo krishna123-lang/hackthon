@@ -68,7 +68,6 @@ export default function App() {
     <BrowserRouter>
       <AccessibilityProvider>
         <AuthProvider>
-          <div id="google_translate_element" style={{ display: 'none' }} />
           <NotificationToast />
           <AppRoutes />
         </AuthProvider>

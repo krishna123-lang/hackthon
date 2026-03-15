@@ -16,7 +16,7 @@ const router = express.Router();
 const LOCK_WINDOW_MS = 10 * 60 * 1000;
 
 const bookingPopulate = [
-    { path: 'patient', select: 'name email phone' },
+    { path: 'patient', select: 'name email phone patientId' },
     { path: 'doctor', populate: { path: 'hospital', select: 'name address phone contactEmail servicesProvided specialists' } },
     { path: 'hospital', select: 'name address phone contactEmail servicesProvided specialists' },
     { path: 'slot' },
@@ -120,6 +120,40 @@ async function ensureRealMeetingLink(booking) {
 
 async function ensureRealMeetingLinks(bookings) {
     await Promise.all(bookings.map((booking) => ensureRealMeetingLink(booking)));
+}
+
+function isNetworkAdminUser(user) {
+    return user?.role === 'admin' && (!user.adminType || user.adminType === 'network_admin');
+}
+
+function isHospitalAdminUser(user) {
+    return user?.role === 'admin' && user.adminType === 'hospital_admin';
+}
+
+function requireHospitalAdmin(req, res) {
+    if (!isHospitalAdminUser(req.user)) {
+        res.status(403).json({ message: 'Only branch admins can manage patient consultations.' });
+        return false;
+    }
+    return true;
+}
+
+function applyAdminHospitalFilter(filters, user) {
+    if (!isNetworkAdminUser(user)) {
+        if (!user.assignedHospital) {
+            filters._id = null;
+            return filters;
+        }
+        filters.hospital = user.assignedHospital;
+    }
+    return filters;
+}
+
+function canManageBooking(user, booking) {
+    if (isNetworkAdminUser(user)) {
+        return true;
+    }
+    return String(booking?.hospital?._id || booking?.hospital || '') === String(user.assignedHospital || '');
 }
 
 async function notifyConsultation({
@@ -677,7 +711,7 @@ router.post('/bookings/:bookingId/complete-payment', protect, authorize('patient
 
         booking.paymentStatus = 'paid';
 
-        const autoConfirm = payment.gateway === 'simulated' || String(process.env.AUTO_CONFIRM_BOOKINGS || '').toLowerCase() === 'true';
+        const autoConfirm = String(process.env.AUTO_CONFIRM_BOOKINGS || '').toLowerCase() === 'true';
         let meeting = booking.meeting;
 
         if (autoConfirm) {
@@ -1147,8 +1181,15 @@ router.post('/doctor/bookings/:bookingId/complete', protect, authorize('doctor')
             return res.status(404).json({ message: 'Consultation booking not found' });
         }
 
+        const doctorNotes = req.body.doctorNotes || req.body.notes || '';
         booking.bookingStatus = 'completed';
-        appendStatus(booking, 'completed', req.user, req.body.notes || 'Consultation marked as completed');
+        if (doctorNotes) {
+            booking.doctorNotes = doctorNotes;
+        }
+        if (req.body.prescription) {
+            booking.prescription = req.body.prescription;
+        }
+        appendStatus(booking, 'completed', req.user, doctorNotes || 'Consultation marked as completed');
         await booking.save();
 
         await DoctorAvailability.findByIdAndUpdate(booking.slot._id, { status: 'completed' });
@@ -1172,7 +1213,8 @@ router.post('/doctor/bookings/:bookingId/complete', protect, authorize('doctor')
 
 router.get('/admin/bookings', protect, authorize('admin'), async (req, res) => {
     try {
-        const filters = {};
+        if (!requireHospitalAdmin(req, res)) return;
+        const filters = applyAdminHospitalFilter({}, req.user);
         if (req.query.bookingStatus) {
             filters.bookingStatus = req.query.bookingStatus;
         }
@@ -1191,7 +1233,8 @@ router.get('/admin/bookings', protect, authorize('admin'), async (req, res) => {
             .sort({ createdAt: -1 });
 
         await ensureRealMeetingLinks(bookings);
-        const payments = await Payment.find().sort({ createdAt: -1 }).limit(50);
+        const paymentFilters = isNetworkAdminUser(req.user) ? {} : { booking: { $in: bookings.map((booking) => booking._id) } };
+        const payments = await Payment.find(paymentFilters).sort({ createdAt: -1 }).limit(50);
         res.json({ bookings, payments });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -1200,9 +1243,14 @@ router.get('/admin/bookings', protect, authorize('admin'), async (req, res) => {
 
 router.post('/admin/bookings/:bookingId/confirm', protect, authorize('admin'), async (req, res) => {
     try {
+        if (!requireHospitalAdmin(req, res)) return;
         const booking = await ConsultationBooking.findById(req.params.bookingId).populate(bookingPopulate);
         if (!booking) {
             return res.status(404).json({ message: 'Booking not found' });
+        }
+
+        if (!canManageBooking(req.user, booking)) {
+            return res.status(403).json({ message: 'You cannot manage this booking' });
         }
 
         if (booking.paymentStatus !== 'paid') {
@@ -1261,9 +1309,14 @@ router.post('/admin/bookings/:bookingId/confirm', protect, authorize('admin'), a
 
 router.post('/admin/bookings/:bookingId/reject', protect, authorize('admin'), async (req, res) => {
     try {
+        if (!requireHospitalAdmin(req, res)) return;
         const booking = await ConsultationBooking.findById(req.params.bookingId).populate(bookingPopulate);
         if (!booking) {
             return res.status(404).json({ message: 'Booking not found' });
+        }
+
+        if (!canManageBooking(req.user, booking)) {
+            return res.status(403).json({ message: 'You cannot manage this booking' });
         }
 
         booking.bookingStatus = 'rejected';
@@ -1308,3 +1361,9 @@ router.post('/admin/bookings/:bookingId/reject', protect, authorize('admin'), as
 });
 
 module.exports = router;
+
+
+
+
+
+

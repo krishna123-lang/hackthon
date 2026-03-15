@@ -73,7 +73,8 @@ export default function Login() {
         const credentials = {
             patient: { email: 'patient@demo.com', password: 'password123' },
             doctor: { email: 'doctor@demo.com', password: 'password123' },
-            admin: { email: 'admin@demo.com', password: 'password123' }
+            admin: { email: 'admin@demo.com', password: 'password123' },
+            branch: { email: 'branch@demo.com', password: 'password123' }
         };
 
         setEmail(credentials[role].email);
@@ -110,7 +111,7 @@ export default function Login() {
                     >
                         <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500 shadow-sm">
                             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            Official Access Portal
+                            {t('officialAccessPortal')}
                         </div>
                         <div>
                             <h1
@@ -120,8 +121,7 @@ export default function Login() {
                                 {t('medaiPlatform')}
                             </h1>
                             <p className="mt-4 max-w-xl text-base text-slate-600">
-                                {t('aiPoweredRuralHealthTech')} trusted by hospitals and clinicians to coordinate critical care,
-                                triage, and emergency response.
+                                {t('aiPlatformTagline')}
                             </p>
                         </div>
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -131,8 +131,8 @@ export default function Login() {
                                         <ShieldCheck size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">Enterprise-grade security</p>
-                                        <p className="mt-1 text-xs text-slate-500">Encrypted workflows and role-based access.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('enterpriseGradeSecurity')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('encryptedWorkflowsAccess')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -142,8 +142,8 @@ export default function Login() {
                                         <Sparkles size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">AI-guided decisions</p>
-                                        <p className="mt-1 text-xs text-slate-500">Explainable diagnostics for clarity.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('aiGuidedDecisions')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('explainableDiagnostics')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -153,8 +153,8 @@ export default function Login() {
                                         <Stethoscope size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">Clinical workflow</p>
-                                        <p className="mt-1 text-xs text-slate-500">Unified patient, doctor, and admin views.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('clinicalWorkflow')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('unifiedViews')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -164,8 +164,8 @@ export default function Login() {
                                         <Activity size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">Live response</p>
-                                        <p className="mt-1 text-xs text-slate-500">Real-time ambulance and bed status.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('liveResponse')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('realtimeAmbulanceBedStatus')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -181,7 +181,7 @@ export default function Login() {
                         <div className="rounded-3xl border border-white/70 bg-white/90 p-8 shadow-[0_25px_60px_rgba(15,23,42,0.12)] backdrop-blur">
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">Secure Sign In</p>
+                                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">{t('secureSignIn')}</p>
                                     <h2 className="mt-2 text-2xl font-semibold text-slate-900">{t('signInToYourAccount')}</h2>
                                 </div>
                                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal-700/20">
@@ -268,14 +268,14 @@ export default function Login() {
 
                             <div className="mt-6 rounded-2xl border border-emerald-100/80 bg-emerald-50/80 p-4">
                                 <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500">{t('quickDemoAccess')}</p>
-                                <div className="grid grid-cols-3 gap-2">
-                                    {['patient', 'doctor', 'admin'].map((role) => (
+                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                    {['patient', 'doctor', 'admin', 'branch'].map((role) => (
                                         <button
                                             key={role}
                                             onClick={() => demoLogin(role)}
                                             className="rounded-lg border border-transparent bg-white px-2 py-2 text-xs font-semibold capitalize text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:text-slate-900"
                                         >
-                                            {t(role)}
+                                            {role === 'admin' ? t('mainAdmin') : role === 'branch' ? t('branchAdmin') : t(role)}
                                         </button>
                                     ))}
                                 </div>

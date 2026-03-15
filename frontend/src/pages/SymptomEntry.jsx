@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Stethoscope, Heart, Activity, Thermometer, Wind,
@@ -13,9 +13,23 @@ import symptomsData from '../data/symptoms.json';
 const SYMPTOMS = symptomsData;
 const selectedStyles = { bg: '#DBEAFE', text: '#1E40AF', border: '#93C5FD' };
 const defaultStyles = { bg: '#F8FAFC', text: '#64748B', border: '#F1F5F9' };
+const DEFAULT_SPEECH_LANG = 'en-US';
+const SUPPORTED_SPEECH_LANGS = new Set([
+    'en-US', 'en-GB', 'en-IN',
+    'hi-IN', 'bn-IN', 'gu-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'ta-IN', 'te-IN', 'ur-IN', 'pa-IN', 'or-IN', 'as-IN'
+]);
+const pickSpeechLang = () => {
+    if (typeof navigator === 'undefined') return DEFAULT_SPEECH_LANG;
+    const candidates = [navigator.language, ...(navigator.languages || [])]
+        .filter(Boolean)
+        .map((lang) => String(lang).replace('_', '-'));
+    const match = candidates.find((lang) => SUPPORTED_SPEECH_LANGS.has(lang));
+    return match || DEFAULT_SPEECH_LANG;
+};
 
 export default function SymptomEntry() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { t, speak } = useAccessibility();
     const [step, setStep] = useState(1);
     const [selectedSymptoms, setSelectedSymptoms] = useState([]);
@@ -39,6 +53,14 @@ export default function SymptomEntry() {
     const [voiceText, setVoiceText] = useState('');
     const [speechSupported, setSpeechSupported] = useState(true);
     const recognitionRef = useRef(null);
+    const listeningRef = useRef(false);
+    const finalTranscriptRef = useRef('');
+    const lastSpeechLangRef = useRef(DEFAULT_SPEECH_LANG);
+    const lastErrorRef = useRef('');
+    const noSpeechRetriesRef = useRef(0);
+    const hadErrorRef = useRef(false);
+    const retryCountRef = useRef(0);
+    const fallbackLangRef = useRef(false);
 
     // Free text / autocomplete
     const [freeText, setFreeText] = useState('');
@@ -50,10 +72,14 @@ export default function SymptomEntry() {
     // Check speech API support
     useEffect(() => {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
+        const isSecure = window.isSecureContext || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        if (!SpeechRecognition || !isSecure) {
             setSpeechSupported(false);
+            if (!isSecure) {
+                setVoiceText(t('speechRequiresHttps'));
+            }
         }
-    }, []);
+    }, [t]);
 
     const toggleSymptom = (id) => {
         setSelectedSymptoms(prev =>
@@ -66,11 +92,124 @@ export default function SymptomEntry() {
         return match ? match.label : id.replace(/_/g, ' ');
     };
 
+    const buildRecognition = (lang) => {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        recognition.lang = lang;
+
+        recognition.onstart = () => {
+            listeningRef.current = true;
+            hadErrorRef.current = false;
+            lastErrorRef.current = '';
+            setIsListening(true);
+            setVoiceText(t('listeningSpeakNow'));
+        };
+
+        recognition.onresult = (event) => {
+            lastErrorRef.current = '';
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const text = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    finalTranscriptRef.current += text + ' ';
+                } else {
+                    interim += text;
+                }
+            }
+            setVoiceText(finalTranscriptRef.current + (interim ? `(${interim}...)` : ''));
+        };
+
+        recognition.onerror = (event) => {
+            if (!listeningRef.current) return;
+            if (event.error !== 'no-speech') {
+                console.error('Speech error:', event.error);
+            }
+            hadErrorRef.current = true;
+            lastErrorRef.current = event.error;
+            if (event.error === 'no-speech') {
+                if (noSpeechRetriesRef.current < 1) {
+                    noSpeechRetriesRef.current += 1;
+                    setVoiceText(t('noSpeechDetected'));
+                    try { recognition.abort(); } catch { }
+                    setTimeout(() => {
+                        if (recognitionRef.current === recognition && listeningRef.current) {
+                            try { recognition.start(); } catch { }
+                        }
+                    }, 400);
+                    return;
+                }
+                setVoiceText(t('noSpeechDetected'));
+            } else if (event.error === 'audio-capture') {
+                setVoiceText(t('noMicrophoneFound'));
+            } else if (event.error === 'not-allowed') {
+                setVoiceText(t('microphoneAccessDenied'));
+            } else if (event.error === 'network') {
+                retryCountRef.current += 1;
+                if (!fallbackLangRef.current) {
+                    fallbackLangRef.current = true;
+                    setVoiceText(t('speechNetworkRetry'));
+                    try { recognition.abort(); } catch { }
+                    const fallbackRecognition = buildRecognition(DEFAULT_SPEECH_LANG);
+                    recognitionRef.current = fallbackRecognition;
+                    setTimeout(() => {
+                        try { fallbackRecognition.start(); } catch { }
+                    }, 700);
+                    return;
+                }
+                setVoiceText(t('speechNetworkError'));
+            } else if (event.error === 'service-not-allowed') {
+                setVoiceText(t('speechServiceNotAllowed'));
+            } else {
+                setVoiceText(t('errorTryAgain', { error: event.error }));
+            }
+            listeningRef.current = false;
+            setIsListening(false);
+            if (recognitionRef.current === recognition) {
+                recognitionRef.current = null;
+            }
+        };
+
+        recognition.onend = () => {
+            listeningRef.current = false;
+            setIsListening(false);
+            if (recognitionRef.current === recognition) {
+                recognitionRef.current = null;
+                const finalText = finalTranscriptRef.current.trim();
+                if (finalText && !lastErrorRef.current) {
+                    handleVoiceInterpret(finalText);
+                }
+            }
+        };
+
+        return recognition;
+    };
+
     // ===== VOICE INPUT =====
-    const startListening = () => {
+    const startListening = async () => {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
             setVoiceText(t('speechRecognitionNotSupported'));
+            return;
+        }
+
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setVoiceText(t('microphoneAccessDenied'));
+            return;
+        }
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach((track) => track.stop());
+        } catch (err) {
+            const name = err?.name || '';
+            if (name === 'NotAllowedError' || name === 'SecurityError') {
+                setVoiceText(t('microphoneAccessDenied'));
+            } else {
+                setVoiceText(t('noMicrophoneFound'));
+            }
             return;
         }
 
@@ -79,74 +218,49 @@ export default function SymptomEntry() {
             try { recognitionRef.current.stop(); } catch { }
         }
 
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
-        recognition.lang = 'en-IN';
-
-        let finalTranscript = '';
-
-        recognition.onstart = () => {
-            setIsListening(true);
-            setVoiceText(t('listeningSpeakNow'));
-        };
-
-        recognition.onresult = (event) => {
-            let interim = '';
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                const text = event.results[i][0].transcript;
-                if (event.results[i].isFinal) {
-                    finalTranscript += text + ' ';
-                } else {
-                    interim += text;
-                }
-            }
-            setVoiceText(finalTranscript + (interim ? `(${interim}...)` : ''));
-        };
-
-        recognition.onerror = (event) => {
-            console.error('Speech error:', event.error);
-            if (event.error === 'no-speech') {
-                setVoiceText(t('noSpeechDetected'));
-            } else if (event.error === 'audio-capture') {
-                setVoiceText(t('noMicrophoneFound'));
-            } else if (event.error === 'not-allowed') {
-                setVoiceText(t('microphoneAccessDenied'));
-            } else {
-                setVoiceText(t('errorTryAgain', { error: event.error }));
-            }
-            setIsListening(false);
-        };
-
-        recognition.onend = () => {
-            // If still supposed to be listening, restart (browser may stop)
-            if (isListening && recognitionRef.current === recognition) {
-                try { recognition.start(); } catch { }
-            }
-        };
-
+        setVoiceText('');
+        finalTranscriptRef.current = '';
+        lastErrorRef.current = '';
+        noSpeechRetriesRef.current = 0;
+        retryCountRef.current = 0;
+        fallbackLangRef.current = false;
+        const speechLang = pickSpeechLang();
+        lastSpeechLangRef.current = speechLang;
+        const recognition = buildRecognition(speechLang);
         recognitionRef.current = recognition;
-        recognitionRef.current._finalTranscript = '';
-        Object.defineProperty(recognitionRef.current, '_getFinal', {
-            value: () => finalTranscript,
-            writable: true
-        });
-        recognition.start();
+        try {
+            recognition.start();
+        } catch {
+            setVoiceText(t('speechNetworkError'));
+            listeningRef.current = false;
+            setIsListening(false);
+            recognitionRef.current = null;
+        }
     };
 
+    useEffect(() => {
+        if (location.state?.autoListen) {
+            const timer = setTimeout(() => {
+                startListening();
+            }, 300);
+            return () => clearTimeout(timer);
+        }
+        return undefined;
+    }, [location.state?.autoListen]);
+
     const stopListening = () => {
+        listeningRef.current = false;
         setIsListening(false);
         const recognition = recognitionRef.current;
         if (recognition) {
-            // Get accumulated transcript before stopping
-            const finalText = recognition._getFinal ? recognition._getFinal() : voiceText;
+            const finalText = finalTranscriptRef.current.trim();
             try { recognition.stop(); } catch { }
             recognitionRef.current = null;
-            // Interpret the collected text
-            const cleaned = finalText.replace(/\(.*?\.\.\.\)/g, '').trim();
-            if (cleaned) {
+            if (finalText && !lastErrorRef.current) {
+                const cleaned = finalText.replace(/\(.*?\.\.\.\)/g, '').trim();
                 handleVoiceInterpret(cleaned);
+            } else if (!finalText) {
+                setVoiceText(t('noSpeechDetected'));
             }
         }
     };
@@ -155,23 +269,40 @@ export default function SymptomEntry() {
         if (!text.trim()) return;
         setInterpreting(true);
         try {
-            const res = await api.post('/diagnosis/interpret', { text });
+            const res = await api.post('/diagnosis/interpret', { text, language: lastSpeechLangRef.current });
             const codes = res.data.symptoms || [];
-            setSelectedSymptoms(prev => {
+            if (!codes.length) {
+                throw new Error('NO_MATCH');
+            }
+            setSelectedSymptoms((prev) => {
                 const combined = new Set([...prev, ...codes]);
                 return [...combined];
             });
-            const label = codes.length ? codes.map(getSymptomLabel).join(', ') : t('none');
+            const label = codes.map(getSymptomLabel).join(', ');
             setVoiceText(`${t('recognizedLabel')}: ${label}`);
         } catch {
             // Fallback: local keyword matching
-            const lower = text.toLowerCase();
+            const normalize = (value) => String(value || '')
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const normalizedText = normalize(text);
+            const compactText = normalizedText.replace(/\s+/g, '');
+            const tokens = new Set(normalizedText.split(' ').filter(Boolean));
             const matched = SYMPTOMS.filter((symptom) => {
-                const label = symptom.label.toLowerCase();
-                return lower.includes(label) || lower.includes(symptom.id.replace(/_/g, ' '));
-            }).map(symptom => symptom.id);
+                const label = normalize(symptom.label);
+                const labelCompact = label.replace(/\s+/g, '');
+                if (!label) return false;
+                if (normalizedText.includes(label)) return true;
+                if (compactText.includes(labelCompact)) return true;
+                const labelTokens = label.split(' ').filter(Boolean);
+                const overlap = labelTokens.filter((token) => tokens.has(token)).length;
+                const threshold = Math.max(1, Math.ceil(labelTokens.length * 0.6));
+                return overlap >= threshold;
+            }).map((symptom) => symptom.id);
             setSelectedSymptoms(prev => [...new Set([...prev, ...matched])]);
-            const matchedLabel = matched.length ? matched.map(getSymptomLabel).join(', ') : t('none');
+            const matchedLabel = matched.length ? matched.map(getSymptomLabel).join(', ') : '';
             setVoiceText(matched.length ? `${t('matchedLabel')}: ${matchedLabel}` : t('couldNotRecognizeSymptoms'));
         }
         setInterpreting(false);

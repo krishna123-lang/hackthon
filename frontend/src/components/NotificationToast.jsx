@@ -1,114 +1,165 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, AlertTriangle, Building2, Stethoscope, Bell } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowRightLeft,
+    Bell,
+    Building2,
+    CheckCircle2,
+    RefreshCcw,
+    Stethoscope,
+    X
+} from 'lucide-react';
 import { getSocket } from '../utils/socket';
+import { useAccessibility } from './AccessibilityProvider';
+
+function createToastPayload(data, t, source = 'sms') {
+    if (source === 'network') {
+        return {
+            id: Date.now() + Math.random(),
+            title: data.title || t('networkAlertTitle'),
+            message: data.message,
+            type: data.type || 'system',
+            timestamp: data.timestamp || data.createdAt || new Date().toISOString(),
+            severity: data.severity || 'info'
+        };
+    }
+
+    return {
+        id: Date.now() + Math.random(),
+        title: data.title || t('medaiAlertTitle'),
+        message: data.message,
+        type: data.type || 'system',
+        timestamp: data.timestamp || new Date().toISOString(),
+        to: data.to
+    };
+}
 
 export default function NotificationToast() {
     const [notifications, setNotifications] = useState([]);
+    const { t } = useAccessibility();
 
     useEffect(() => {
         const socket = getSocket();
 
-        socket.on('sms:notification', (data) => {
-            const id = Date.now() + Math.random();
-            const notif = { ...data, id };
-            setNotifications(prev => [...prev, notif]);
+        const pushNotification = (data, source = 'sms') => {
+            const toast = createToastPayload(data, t, source);
+            setNotifications((current) => [...current, toast]);
 
-            // Request browser notification permission
             if ('Notification' in window && Notification.permission === 'default') {
                 Notification.requestPermission();
             }
 
-            // Send browser push notification
             if ('Notification' in window && Notification.permission === 'granted') {
                 try {
-                    new Notification(data.title || 'MedAI Alert', {
-                        body: data.message,
+                    new Notification(toast.title, {
+                        body: toast.message,
                         icon: '/favicon.ico',
-                        tag: `sms-${id}`,
-                        requireInteraction: true
+                        tag: `toast-${toast.id}`,
+                        requireInteraction: source === 'network' && toast.severity === 'critical'
                     });
-                } catch (e) {
-                    // Browser notification not supported
+                } catch {
+                    // Ignore browser notification errors.
                 }
             }
 
-            // Auto-dismiss after 8 seconds
             setTimeout(() => {
-                setNotifications(prev => prev.filter(n => n.id !== id));
-            }, 8000);
-        });
+                setNotifications((current) => current.filter((item) => item.id !== toast.id));
+            }, 9000);
+        };
+
+        socket.on('sms:notification', (data) => pushNotification(data, 'sms'));
+        socket.on('network:notification', (data) => pushNotification(data, 'network'));
+        socket.on('network:agent-run', (data) => pushNotification({
+            title: t('aiMonitoringCompleted'),
+            message: data.summary,
+            type: 'system',
+            severity: data.status === 'completed' ? 'info' : 'warning',
+            timestamp: data.timestamp
+        }, 'network'));
 
         return () => {
             socket.off('sms:notification');
+            socket.off('network:notification');
+            socket.off('network:agent-run');
         };
-    }, []);
+    }, [t]);
 
     const dismiss = (id) => {
-        setNotifications(prev => prev.filter(n => n.id !== id));
+        setNotifications((current) => current.filter((item) => item.id !== id));
     };
 
     const getIcon = (type) => {
         switch (type) {
-            case 'emergency': return <AlertTriangle size={20} className="text-white" />;
-            case 'hospital': return <Building2 size={20} className="text-white" />;
-            case 'doctor': return <Stethoscope size={20} className="text-white" />;
-            default: return <Bell size={20} className="text-white" />;
+            case 'emergency':
+            case 'resource_alert':
+            case 'emergency_coordination':
+                return <AlertTriangle size={20} className="text-white" />;
+            case 'transfer_request':
+            case 'transfer_update':
+                return <ArrowRightLeft size={20} className="text-white" />;
+            case 'hospital':
+            case 'daily_report':
+                return <Building2 size={20} className="text-white" />;
+            case 'doctor':
+                return <Stethoscope size={20} className="text-white" />;
+            case 'system':
+                return <RefreshCcw size={20} className="text-white" />;
+            default:
+                return <Bell size={20} className="text-white" />;
         }
     };
 
-    const getBg = (type) => {
-        switch (type) {
-            case 'emergency': return 'linear-gradient(135deg, #DC2626, #EF4444)';
-            case 'hospital': return 'linear-gradient(135deg, #2563EB, #3B82F6)';
-            case 'doctor': return 'linear-gradient(135deg, #0D9488, #14B8A6)';
-            default: return 'linear-gradient(135deg, #6366F1, #818CF8)';
+    const getBg = (type, severity) => {
+        if (severity === 'critical' || type === 'emergency' || type === 'emergency_coordination') {
+            return 'linear-gradient(135deg, #B91C1C, #EF4444)';
         }
+        if (type === 'transfer_request' || type === 'transfer_update') {
+            return 'linear-gradient(135deg, #1D4ED8, #3B82F6)';
+        }
+        if (type === 'daily_report' || type === 'hospital') {
+            return 'linear-gradient(135deg, #0F766E, #14B8A6)';
+        }
+        return 'linear-gradient(135deg, #334155, #64748B)';
     };
 
     return (
-        <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-3 max-w-sm">
+        <div className="fixed top-4 right-4 z-[9999] flex max-w-sm flex-col gap-3">
             <AnimatePresence>
-                {notifications.map(notif => (
+                {notifications.map((notif) => (
                     <motion.div
                         key={notif.id}
-                        initial={{ opacity: 0, x: 300, scale: 0.9 }}
+                        initial={{ opacity: 0, x: 240, scale: 0.92 }}
                         animate={{ opacity: 1, x: 0, scale: 1 }}
-                        exit={{ opacity: 0, x: 300, scale: 0.9 }}
-                        transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                        className="rounded-2xl shadow-2xl overflow-hidden"
-                        style={{ background: getBg(notif.type), minWidth: '320px' }}
+                        exit={{ opacity: 0, x: 240, scale: 0.92 }}
+                        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+                        className="overflow-hidden rounded-2xl shadow-2xl"
+                        style={{ background: getBg(notif.type, notif.severity), minWidth: '320px' }}
                     >
                         <div className="p-4">
                             <div className="flex items-start gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0 mt-0.5">
+                                <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
                                     {getIcon(notif.type)}
                                 </div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between">
-                                        <h4 className="font-bold text-white text-sm">{notif.title}</h4>
-                                        <button onClick={() => dismiss(notif.id)}
-                                            className="text-white/60 hover:text-white transition-colors p-1">
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <h4 className="text-sm font-bold text-white">{notif.title}</h4>
+                                        <button onClick={() => dismiss(notif.id)} className="p-1 text-white/70 transition-colors hover:text-white">
                                             <X size={14} />
                                         </button>
                                     </div>
-                                    <p className="text-white/90 text-xs mt-1 leading-relaxed">{notif.message}</p>
-                                    <div className="flex items-center justify-between mt-2">
-                                        <span className="text-white/50 text-[10px]">
-                                            📱 To: {notif.to}
-                                        </span>
-                                        <span className="text-white/50 text-[10px]">
-                                            {new Date(notif.timestamp).toLocaleTimeString()}
-                                        </span>
+                                    <p className="mt-1 text-xs leading-relaxed text-white/90">{notif.message}</p>
+                                    <div className="mt-2 flex items-center justify-between gap-3 text-[10px] text-white/60">
+                                        <span>{notif.to ? `${t('toLabel')}: ${notif.to}` : notif.type.replaceAll('_', ' ')}</span>
+                                        <span>{new Date(notif.timestamp).toLocaleTimeString()}</span>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        {/* Progress bar for auto-dismiss */}
                         <motion.div
                             initial={{ width: '100%' }}
                             animate={{ width: '0%' }}
-                            transition={{ duration: 8, ease: 'linear' }}
+                            transition={{ duration: 9, ease: 'linear' }}
                             className="h-1 bg-white/30"
                         />
                     </motion.div>

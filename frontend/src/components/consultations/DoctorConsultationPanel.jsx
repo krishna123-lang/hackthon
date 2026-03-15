@@ -22,6 +22,7 @@ export default function DoctorConsultationPanel() {
         consultationFee: '500',
         notes: ''
     });
+    const [completionDrafts, setCompletionDrafts] = useState({});
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
@@ -131,7 +132,11 @@ export default function DoctorConsultationPanel() {
         setBusy(true);
         setMessage('');
         try {
-            await api.post(`/consultations/doctor/bookings/${bookingId}/complete`);
+            const draft = completionDrafts[bookingId] || {};
+            await api.post(`/consultations/doctor/bookings/${bookingId}/complete`, {
+                doctorNotes: draft.doctorNotes,
+                prescription: draft.prescription
+            });
             await loadData();
             setMessage(t('consultationMarkedCompleted'));
         } catch (error) {
@@ -264,6 +269,26 @@ export default function DoctorConsultationPanel() {
                         <div className="flex flex-wrap gap-3">
                             {booking.bookingStatus === 'confirmed' && (
                                 <>
+                                    <div className="w-full grid grid-cols-1 gap-3 md:grid-cols-2">
+                                        <textarea
+                                            className="input-field min-h-20"
+                                            placeholder="Doctor notes"
+                                            value={completionDrafts[booking._id]?.doctorNotes || ''}
+                                            onChange={(event) => setCompletionDrafts((current) => ({
+                                                ...current,
+                                                [booking._id]: { ...(current[booking._id] || {}), doctorNotes: event.target.value }
+                                            }))}
+                                        />
+                                        <textarea
+                                            className="input-field min-h-20"
+                                            placeholder="Prescription / advice"
+                                            value={completionDrafts[booking._id]?.prescription || ''}
+                                            onChange={(event) => setCompletionDrafts((current) => ({
+                                                ...current,
+                                                [booking._id]: { ...(current[booking._id] || {}), prescription: event.target.value }
+                                            }))}
+                                        />
+                                    </div>
                                     <button onClick={() => handleStartMeeting(booking._id)} disabled={busy} className="btn-primary justify-center">
                                         <Video size={16} /> {t('startConsultation')}
                                     </button>

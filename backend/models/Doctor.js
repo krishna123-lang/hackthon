@@ -1,12 +1,30 @@
 const mongoose = require('mongoose');
 
+const temporaryAssignmentSchema = new mongoose.Schema({
+    hospital: { type: mongoose.Schema.Types.ObjectId, ref: 'Hospital' },
+    hospitalName: { type: String },
+    transferRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'TransferRequest' },
+    assignedAt: { type: Date },
+    assignedUntil: { type: Date },
+    note: { type: String }
+}, { _id: false });
+
 const doctorSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     name: { type: String, required: true },
     hospital: { type: mongoose.Schema.Types.ObjectId, ref: 'Hospital' },
     hospitalName: { type: String },
+    baseHospital: { type: mongoose.Schema.Types.ObjectId, ref: 'Hospital' },
+    baseHospitalName: { type: String },
     specialization: { type: String, required: true },
     available: { type: Boolean, default: true },
+    onCall: { type: Boolean, default: true },
+    networkStatus: {
+        type: String,
+        enum: ['home', 'temporarily_assigned', 'off_shift'],
+        default: 'home'
+    },
+    temporaryAssignment: { type: temporaryAssignmentSchema, default: undefined },
     consultationEnabled: { type: Boolean, default: true },
     currentPatients: { type: Number, default: 0 },
     maxPatients: { type: Number, default: 5 },
@@ -28,3 +46,4 @@ const doctorSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 module.exports = mongoose.model('Doctor', doctorSchema);
+

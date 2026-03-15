@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, Send, X } from 'lucide-react';
 import api from '../utils/api';
-
-const DEFAULT_WELCOME = 'Hi! Share your symptoms or condition and I will suggest precautions.';
+import { useAccessibility } from './AccessibilityProvider';
 
 export default function ChatbotPanel({
-    title = 'Precaution Chatbot',
+    title,
     showClose = false,
     onClose,
     className = '',
     listHeightClass = 'max-h-[520px]',
-    inputPlaceholder = 'Describe symptoms or ask for precautions...'
+    inputPlaceholder
 }) {
-    const [messages, setMessages] = useState([
-        { id: 'welcome', role: 'bot', text: DEFAULT_WELCOME }
-    ]);
+    const { t } = useAccessibility();
+    const resolvedTitle = title || t('precautionChatbotTitle');
+    const resolvedPlaceholder = inputPlaceholder || t('chatbotInputPlaceholder');
+
+    const [messages, setMessages] = useState(() => ([
+        { id: 'welcome', role: 'bot', text: t('chatbotWelcome') }
+    ]));
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const listRef = useRef(null);
@@ -39,17 +42,17 @@ export default function ChatbotPanel({
             const botMessage = {
                 id: `${Date.now()}-b`,
                 role: 'bot',
-                text: data.reply || 'Here are precautions and suggestions based on your message.',
+                text: data.reply || t('chatbotFallbackReply'),
                 precautions: data.precautions || [],
                 suggestions: data.suggestions || [],
                 disclaimer: data.disclaimer
             };
             setMessages((prev) => [...prev, botMessage]);
-        } catch (error) {
+        } catch {
             setMessages((prev) => [...prev, {
                 id: `${Date.now()}-e`,
                 role: 'bot',
-                text: 'Chatbot is unavailable right now. Please try again later.'
+                text: t('chatbotUnavailable')
             }]);
         } finally {
             setLoading(false);
@@ -61,7 +64,7 @@ export default function ChatbotPanel({
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-gradient-to-r from-blue-50 to-teal-50">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <Bot size={16} className="text-primary" />
-                    {title}
+                    {resolvedTitle}
                 </div>
                 {showClose && (
                     <button onClick={onClose} className="text-slate-500 hover:text-slate-700">
@@ -78,7 +81,7 @@ export default function ChatbotPanel({
                         </div>
                         {msg.precautions?.length > 0 && (
                             <div className="mt-2 text-xs text-slate-600">
-                                <div className="font-semibold text-slate-700 mb-1">Precautions</div>
+                                <div className="font-semibold text-slate-700 mb-1">{t('chatbotPrecautionsLabel')}</div>
                                 <ul className="space-y-1 list-disc list-inside">
                                     {msg.precautions.map((item, idx) => (
                                         <li key={`${msg.id}-p-${idx}`}>{item}</li>
@@ -88,7 +91,7 @@ export default function ChatbotPanel({
                         )}
                         {msg.suggestions?.length > 0 && (
                             <div className="mt-2 text-xs text-slate-600">
-                                <div className="font-semibold text-slate-700 mb-1">Suggestions</div>
+                                <div className="font-semibold text-slate-700 mb-1">{t('chatbotSuggestionsLabel')}</div>
                                 <ul className="space-y-1 list-disc list-inside">
                                     {msg.suggestions.map((item, idx) => (
                                         <li key={`${msg.id}-s-${idx}`}>{item}</li>
@@ -102,7 +105,7 @@ export default function ChatbotPanel({
                     </div>
                 ))}
                 {loading && (
-                    <div className="text-xs text-slate-500">Thinking...</div>
+                    <div className="text-xs text-slate-500">{t('chatbotThinking')}</div>
                 )}
             </div>
 
@@ -111,7 +114,7 @@ export default function ChatbotPanel({
                     value={input}
                     onChange={(event) => setInput(event.target.value)}
                     onKeyDown={(event) => event.key === 'Enter' && sendMessage()}
-                    placeholder={inputPlaceholder}
+                    placeholder={resolvedPlaceholder}
                     className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-primary"
                 />
                 <button

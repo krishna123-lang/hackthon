@@ -4,3 +4,5 @@ __pycache__/
 dist/
 build/
 *.log
+tools/i18n-*.tsv
+tools/i18n-audit-output.txt

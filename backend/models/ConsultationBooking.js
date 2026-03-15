@@ -38,6 +38,8 @@ const consultationBookingSchema = new mongoose.Schema({
     },
     reason: { type: String },
     notes: { type: String },
+    doctorNotes: { type: String },
+    prescription: { type: String },
     cancellationReason: { type: String },
     rescheduledFrom: { type: mongoose.Schema.Types.ObjectId, ref: 'ConsultationBooking' },
     reminderSentAt: { type: Date },

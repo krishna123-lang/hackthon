@@ -30,10 +30,20 @@ const authorize = (...roles) => {
 
 const generateToken = (user) => {
     return jwt.sign(
-        { id: user._id || user.id, name: user.name, email: user.email, role: user.role },
+        {
+            id: user._id || user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            adminType: user.adminType,
+            assignedHospital: user.assignedHospital?._id || user.assignedHospital,
+            assignedHospitalName: user.assignedHospitalName,
+            networkName: user.networkName
+        },
         JWT_SECRET,
         { expiresIn: '30d' }
     );
 };
 
 module.exports = { protect, authorize, generateToken, JWT_SECRET };
+

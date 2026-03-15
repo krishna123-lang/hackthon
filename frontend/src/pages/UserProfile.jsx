@@ -59,7 +59,7 @@ export default function UserProfile() {
     useEffect(() => {
         api.get('/auth/me')
             .then((res) => setProfile(res.data))
-            .catch((error) => setProfileError(error.response?.data?.message || 'Unable to load profile'));
+            .catch((error) => setProfileError(error.response?.data?.message || t('unableLoadProfile')));
     }, []);
 
     useEffect(() => {
@@ -246,6 +246,12 @@ export default function UserProfile() {
                         )}
                         <p className="mt-3 text-xs text-text-light">{t('role')}</p>
                         <p className="font-semibold text-text-primary capitalize">{role}</p>
+                        {role === 'patient' && (
+                            <>
+                                <p className="mt-3 text-xs text-text-light">{t('patientId')}</p>
+                                <p className="font-semibold text-text-primary">{profile?.patientId || user?.patientId || t('notAvailable')}</p>
+                            </>
+                        )}
                     </div>
                     <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
                         <p className="text-xs text-text-light">{t('email')}</p>
@@ -392,7 +398,7 @@ export default function UserProfile() {
                                                     onChange={() => toggleMode(mode)}
                                                     className="h-3.5 w-3.5 accent-teal-600"
                                                 />
-                                                {mode}
+                                                {t(mode)}
                                             </label>
                                         ))}
                                     </div>
@@ -465,6 +471,16 @@ export default function UserProfile() {
                                         <div className="mt-3 text-sm text-text-secondary">
                                             <span className="font-medium text-text-primary">{t('hospital')}:</span> {booking.hospital?.name || booking.hospitalName || t('notAvailable')}
                                         </div>
+                                        {(booking.doctorNotes || booking.prescription) && (
+                                            <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-text-secondary space-y-2">
+                                                {booking.doctorNotes && (
+                                                    <p><span className="font-semibold text-text-primary">{t('doctorNotesLabel')}:</span> {booking.doctorNotes}</p>
+                                                )}
+                                                {booking.prescription && (
+                                                    <p><span className="font-semibold text-text-primary">{t('prescriptionLabel')}:</span> {booking.prescription}</p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>

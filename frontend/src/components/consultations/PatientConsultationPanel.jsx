@@ -459,7 +459,7 @@ export default function PatientConsultationPanel() {
                             value={filters.location}
                             onChange={(event) => setFilters((current) => ({ ...current, location: event.target.value }))}
                             className="input-field"
-                            placeholder="City or district"
+                            placeholder={t('cityOrDistrictPlaceholder')}
                         />
                     </label>
                     <label className="block">
@@ -480,13 +480,13 @@ export default function PatientConsultationPanel() {
                     <div className="stat-card">
                         <div className="flex items-center gap-2 mb-4">
                             <Stethoscope size={18} className="text-primary" />
-                            <h3 className="font-semibold text-text-primary">Doctors available for online consultation</h3>
+                            <h3 className="font-semibold text-text-primary">{t('doctorsAvailableOnlineConsultationTitle')}</h3>
                         </div>
                         {loadingDoctors ? (
-                            <div className="py-12 text-center text-text-secondary">Loading doctor directory...</div>
+                            <div className="py-12 text-center text-text-secondary">{t('loadingDoctorDirectory')}</div>
                         ) : !doctors.length ? (
                             <div className="rounded-2xl bg-slate-50 p-6 text-sm text-text-secondary">
-                                No doctors are available for booking yet. Doctors will appear here after they log in and create consultation slots from their dashboard.
+                                {t('noDoctorsAvailableForBookingYet')}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 gap-4">
@@ -668,7 +668,7 @@ export default function PatientConsultationPanel() {
                                         <p className="font-semibold text-text-primary">{booking.hospital?.name}</p>
                                     </div>
                                     <div className="rounded-xl bg-slate-50 p-3">
-                                        <p className="text-xs text-text-light">Meeting</p>
+                                        <p className="text-xs text-text-light">{t('meeting')}</p>
                                         <p className="font-semibold text-text-primary break-all">{booking.meeting?.meetingLink || t('generatedAfterAdminConfirmation')}</p>
                                     </div>
                                 </div>

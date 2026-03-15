@@ -1,9 +1,11 @@
 ﻿import { useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { User, Mail, Lock, Phone, ArrowRight, Cpu, RefreshCw, Globe, ShieldCheck, Sparkles, HeartPulse, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from '../components/AccessibilityProvider';
+import api from '../utils/api';
 
 export default function Register() {
     const createCaptcha = () => ({
@@ -16,18 +18,33 @@ export default function Register() {
         password: '',
         confirmPassword: '',
         role: 'patient',
+        adminType: 'network_admin',
+        assignedHospitalId: '',
         phone: '',
         specialization: '',
         consultationFee: '500',
-        hospitalName: ''
+        hospitalName: '',
+        createHospital: false,
+        newHospitalName: '',
+        newHospitalAddress: '',
+        newHospitalPhone: '',
+        newHospitalLat: '',
+        newHospitalLng: ''
     });
     const [captcha, setCaptcha] = useState(createCaptcha);
     const [captchaAnswer, setCaptchaAnswer] = useState('');
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
+    const [hospitals, setHospitals] = useState([]);
     const { register } = useAuth();
     const { t, settings, updateSetting } = useAccessibility();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        api.get('/hospitals')
+            .then((res) => setHospitals(res.data || []))
+            .catch(() => setHospitals([]));
+    }, []);
 
     const passwordChecks = {
         length: form.password.length >= 9,
@@ -56,6 +73,15 @@ export default function Register() {
         if (!isPasswordValid) nextErrors.password = t('passwordDoesNotMeetRequirements');
         if (!passwordsMatch) nextErrors.confirmPassword = t('passwordsDoNotMatch');
         if (!isCaptchaValid()) nextErrors.captcha = t('captchaInvalid');
+        if (form.role === 'admin' && form.adminType === 'hospital_admin') {
+            if (form.createHospital) {
+                if (!form.newHospitalName.trim()) {
+                    nextErrors.newHospitalName = 'Hospital name is required.';
+                }
+            } else if (!form.assignedHospitalId) {
+                nextErrors.assignedHospitalId = 'Select a hospital for branch admin access.';
+            }
+        }
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
@@ -66,7 +92,26 @@ export default function Register() {
         setLoading(true);
 
         try {
-            const user = await register(form);
+            const payload = { ...form };
+            if (form.role === 'admin' && form.adminType === 'hospital_admin' && form.createHospital) {
+                const lat = Number(form.newHospitalLat);
+                const lng = Number(form.newHospitalLng);
+                const location = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : undefined;
+                payload.newHospital = {
+                    name: form.newHospitalName.trim(),
+                    address: form.newHospitalAddress.trim(),
+                    phone: form.newHospitalPhone.trim(),
+                    ...(location ? { location } : {})
+                };
+                payload.assignedHospitalId = '';
+            }
+            delete payload.createHospital;
+            delete payload.newHospitalName;
+            delete payload.newHospitalAddress;
+            delete payload.newHospitalPhone;
+            delete payload.newHospitalLat;
+            delete payload.newHospitalLng;
+            const user = await register(payload);
             switch (user.role) {
                 case 'admin':
                     navigate('/admin');
@@ -125,7 +170,7 @@ export default function Register() {
                     >
                         <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500 shadow-sm">
                             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            Onboard in minutes
+                            {t('onboardInMinutes')}
                         </div>
                         <div>
                             <h1
@@ -135,7 +180,7 @@ export default function Register() {
                                 {t('createAccount')}
                             </h1>
                             <p className="mt-4 max-w-xl text-base text-slate-600">
-                                {t('joinPlatform')} with secure credentials, verified roles, and a guided setup.
+                                {t('joinPlatformWithSetup')}
                             </p>
                         </div>
                         <div className="space-y-4">
@@ -145,8 +190,8 @@ export default function Register() {
                                         <ShieldCheck size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">Verified access control</p>
-                                        <p className="mt-1 text-xs text-slate-500">Select patient, doctor, or admin roles with proper routing.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('verifiedAccessControlTitle')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('verifiedAccessControlDesc')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -156,8 +201,8 @@ export default function Register() {
                                         <HeartPulse size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">Care-first workflow</p>
-                                        <p className="mt-1 text-xs text-slate-500">Start with smart triage and emergency coordination.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('careFirstWorkflowTitle')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('careFirstWorkflowDesc')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -167,8 +212,8 @@ export default function Register() {
                                         <Sparkles size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-semibold text-slate-800">AI-ready profile</p>
-                                        <p className="mt-1 text-xs text-slate-500">Personalized recommendations after first login.</p>
+                                        <p className="text-sm font-semibold text-slate-800">{t('aiReadyProfileTitle')}</p>
+                                        <p className="mt-1 text-xs text-slate-500">{t('aiReadyProfileDesc')}</p>
                                     </div>
                                 </div>
                             </div>
@@ -184,7 +229,7 @@ export default function Register() {
                         <div className="rounded-3xl border border-white/70 bg-white/90 p-8 shadow-[0_25px_60px_rgba(15,23,42,0.12)] backdrop-blur">
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">Account Setup</p>
+                                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">{t('accountSetupLabel')}</p>
                                     <h2 className="mt-2 text-2xl font-semibold text-slate-900">{t('createAccount')}</h2>
                                 </div>
                                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal-700/20">
@@ -302,20 +347,175 @@ export default function Register() {
                                     </div>
                                     <div>
                                         <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('role')}</label>
-                                        <div className="grid grid-cols-3 gap-2">
-                                            {['patient', 'doctor', 'admin'].map((role) => (
+                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                            {[
+                                                { key: 'patient', label: t('patient'), role: 'patient' },
+                                                { key: 'doctor', label: t('doctor'), role: 'doctor' },
+                                                { key: 'main_admin', label: t('mainAdmin'), role: 'admin', adminType: 'network_admin' },
+                                                { key: 'sub_admin', label: t('branchAdmin'), role: 'admin', adminType: 'hospital_admin' }
+                                            ].map((option) => (
                                                 <button
-                                                    key={role}
+                                                    key={option.key}
                                                     type="button"
-                                                    onClick={() => setForm({ ...form, role })}
-                                                    className={`rounded-xl border px-2 py-2 text-xs font-semibold capitalize transition ${form.role === role ? 'border-teal-700 bg-teal-700 text-white shadow-lg shadow-teal-700/15' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-slate-900'}`}
+                                                    onClick={() => setForm((current) => ({
+                                                        ...current,
+                                                        role: option.role,
+                                                        adminType: option.adminType || current.adminType,
+                                                        ...(option.role !== 'admin' ? {
+                                                            adminType: 'network_admin',
+                                                            assignedHospitalId: '',
+                                                            createHospital: false,
+                                                            newHospitalName: '',
+                                                            newHospitalAddress: '',
+                                                            newHospitalPhone: '',
+                                                            newHospitalLat: '',
+                                                            newHospitalLng: ''
+                                                        } : {})
+                                                    }))}
+                                                    className={`rounded-xl border px-2 py-2 text-[11px] font-semibold transition ${form.role === option.role && (option.adminType ? form.adminType === option.adminType : true)
+                                                        ? 'border-teal-700 bg-teal-700 text-white shadow-lg shadow-teal-700/15'
+                                                        : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-slate-900'}`}
                                                 >
-                                                    {t(role)}
+                                                    {option.label}
                                                 </button>
                                             ))}
                                         </div>
                                     </div>
                                 </div>
+
+                                {form.role === 'admin' && (
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('adminTypeLabel')}</label>
+                                            <select
+                                                value={form.adminType}
+                                                onChange={(event) => {
+                                                    const nextAdminType = event.target.value;
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        adminType: nextAdminType,
+                                                        ...(nextAdminType !== 'hospital_admin' ? {
+                                                            assignedHospitalId: '',
+                                                            createHospital: false,
+                                                            newHospitalName: '',
+                                                            newHospitalAddress: '',
+                                                            newHospitalPhone: '',
+                                                            newHospitalLat: '',
+                                                            newHospitalLng: ''
+                                                        } : {})
+                                                    }));
+                                                }}
+                                                className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                            >
+                                                <option value="network_admin">{t('mainAdmin')}</option>
+                                                <option value="hospital_admin">{t('branchAdmin')}</option>
+                                            </select>
+                                        </div>
+                                        {form.adminType === 'hospital_admin' && (
+                                            <div className="sm:col-span-2 space-y-3">
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setForm((current) => ({
+                                                            ...current,
+                                                            createHospital: false,
+                                                            newHospitalName: '',
+                                                            newHospitalAddress: '',
+                                                            newHospitalPhone: '',
+                                                            newHospitalLat: '',
+                                                            newHospitalLng: ''
+                                                        }))}
+                                                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${!form.createHospital ? 'border-teal-700 bg-teal-700 text-white shadow-lg shadow-teal-700/15' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-slate-900'}`}
+                                                    >
+                                                        {t('useExistingHospital')}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setForm((current) => ({
+                                                            ...current,
+                                                            createHospital: true,
+                                                            assignedHospitalId: ''
+                                                        }))}
+                                                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${form.createHospital ? 'border-teal-700 bg-teal-700 text-white shadow-lg shadow-teal-700/15' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-slate-900'}`}
+                                                    >
+                                                        {t('registerNewSubHospital')}
+                                                    </button>
+                                                </div>
+
+                                                {!form.createHospital ? (
+                                                    <div>
+                                                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('assignHospital')}</label>
+                                                        <select
+                                                            value={form.assignedHospitalId}
+                                                            onChange={(event) => setForm({ ...form, assignedHospitalId: event.target.value })}
+                                                            className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                                        >
+                                                            <option value="">{t('selectHospital')}</option>
+                                                            {hospitals.map((hospital) => (
+                                                                <option key={hospital._id} value={hospital._id}>{hospital.name}</option>
+                                                            ))}
+                                                        </select>
+                                                        {errors.assignedHospitalId && <p className="mt-1 text-xs text-rose-600">{errors.assignedHospitalId}</p>}
+                                                    </div>
+                                                ) : (
+                                                    <div className="grid gap-3 sm:grid-cols-2">
+                                                        <div className="sm:col-span-2">
+                                                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('subHospitalName')}</label>
+                                                            <input
+                                                                type="text"
+                                                                value={form.newHospitalName}
+                                                                onChange={(event) => setForm({ ...form, newHospitalName: event.target.value })}
+                                                                className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                                                placeholder={t('subHospitalNamePlaceholder')}
+                                                                required
+                                                            />
+                                                            {errors.newHospitalName && <p className="mt-1 text-xs text-rose-600">{errors.newHospitalName}</p>}
+                                                        </div>
+                                                        <div className="sm:col-span-2">
+                                                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('addressLabel')}</label>
+                                                            <input
+                                                                type="text"
+                                                                value={form.newHospitalAddress}
+                                                                onChange={(event) => setForm({ ...form, newHospitalAddress: event.target.value })}
+                                                                className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                                                placeholder={t('addressPlaceholder')}
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('contactPhone')}</label>
+                                                            <input
+                                                                type="tel"
+                                                                value={form.newHospitalPhone}
+                                                                onChange={(event) => setForm({ ...form, newHospitalPhone: event.target.value })}
+                                                                className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                                                placeholder="+91-9876543210"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('locationLatLng')}</label>
+                                                            <div className="grid grid-cols-2 gap-2">
+                                                                <input
+                                                                    type="number"
+                                                                    value={form.newHospitalLat}
+                                                                    onChange={(event) => setForm({ ...form, newHospitalLat: event.target.value })}
+                                                                    className="w-full rounded-xl border border-slate-200 bg-white/90 px-3 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                                                    placeholder="17.3850"
+                                                                />
+                                                                <input
+                                                                    type="number"
+                                                                    value={form.newHospitalLng}
+                                                                    onChange={(event) => setForm({ ...form, newHospitalLng: event.target.value })}
+                                                                    className="w-full rounded-xl border border-slate-200 bg-white/90 px-3 py-3 text-sm text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-4 focus:ring-teal-600/15"
+                                                                    placeholder="78.4867"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
                                 {form.role === 'doctor' && (
                                     <div className="grid gap-4 sm:grid-cols-2">

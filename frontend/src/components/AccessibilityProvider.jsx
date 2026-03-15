@@ -82,68 +82,10 @@ export default function AccessibilityProvider({ children }) {
             .replace(/\b\w/g, (char) => char.toUpperCase());
     };
 
-    const applyGoogleTranslate = (language) => {
-        const combo = document.querySelector('.goog-te-combo');
-        if (!combo) return false;
-
-        combo.value = language;
-        combo.dispatchEvent(new Event('change'));
-        return true;
-    };
-
     useEffect(() => {
         safeSetItem('accessibility', JSON.stringify(settings));
         document.documentElement.lang = languageLocales[settings.language] || 'en-IN';
     }, [settings]);
-
-    useEffect(() => {
-        if (window.googleTranslateElementInit) {
-            return;
-        }
-
-        window.googleTranslateElementInit = () => {
-            if (!window.google?.translate?.TranslateElement || !document.getElementById('google_translate_element')) {
-                return;
-            }
-
-            // Hidden widget that lets us translate the live DOM on demand.
-            new window.google.translate.TranslateElement(
-                {
-                    pageLanguage: 'en',
-                    includedLanguages: 'en,hi,te',
-                    autoDisplay: false,
-                    layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE
-                },
-                'google_translate_element'
-            );
-        };
-
-        if (window.google?.translate?.TranslateElement) {
-            window.googleTranslateElementInit();
-            return;
-        }
-
-        const script = document.createElement('script');
-        script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-        script.async = true;
-        document.body.appendChild(script);
-    }, []);
-
-    useEffect(() => {
-        let attempts = 0;
-
-        const syncLanguage = () => {
-            attempts += 1;
-            const targetLanguage = settings.language === 'en' ? 'en' : settings.language;
-            const updated = applyGoogleTranslate(targetLanguage);
-
-            if (!updated && attempts < 20) {
-                window.setTimeout(syncLanguage, 300);
-            }
-        };
-
-        syncLanguage();
-    }, [settings.language]);
 
     useEffect(() => {
         safeSetItem('offlineQueue', JSON.stringify(offlineQueue));

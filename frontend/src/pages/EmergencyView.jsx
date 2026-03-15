@@ -328,7 +328,7 @@ export default function EmergencyView() {
                             <div>
                                 <p className="text-sm text-amber-700">{t('estimatedArrival')}</p>
                                 <p className="text-4xl font-bold text-amber-800">
-                                    {Math.max(1, Math.round(currentETA))} <span className="text-lg">min</span>
+                                    {Math.max(1, Math.round(currentETA))} <span className="text-lg">{t('minutes')}</span>
                                 </p>
                             </div>
                         </>

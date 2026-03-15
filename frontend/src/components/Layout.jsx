@@ -26,11 +26,16 @@ export default function Layout() {
         { to: '/chatbot', icon: MessageCircle, label: t('chatbot') }
     ];
 
-    const adminLinks = [
-        { to: '/admin', icon: Building2, label: t('hospitalDashboardNav') },
-        { to: '/admin/consultations', icon: Video, label: t('patientAppointmentsNav') },
-        { to: '/profile', icon: UserRound, label: t('profile') }
-    ];
+    const adminLinks = user?.adminType === 'hospital_admin'
+        ? [
+            { to: '/admin', icon: Building2, label: t('hospitalDashboardNav') },
+            { to: '/admin/consultations', icon: Video, label: t('patientAppointmentsNav') },
+            { to: '/profile', icon: UserRound, label: t('profile') }
+        ]
+        : [
+            { to: '/admin', icon: Building2, label: t('hospitalDashboardNav') },
+            { to: '/profile', icon: UserRound, label: t('profile') }
+        ];
 
     const doctorLinks = [
         { to: '/doctor', icon: Activity, label: t('doctorPanelNav') },
@@ -53,8 +58,8 @@ export default function Layout() {
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
                 className="fixed top-0 left-0 z-40 h-full w-[280px] flex flex-col"
                 style={{
-                    background: 'linear-gradient(180deg, #E6F4F1 0%, #DCE9F7 100%)',
-                    borderRight: '1px solid #C7D7E2'
+                    background: 'linear-gradient(180deg, #F3F6FB 0%, #E8EEF6 100%)',
+                    borderRight: '1px solid #DCE3EC'
                 }}
             >
                 <div className="p-6 flex-1 overflow-y-auto">
@@ -71,7 +76,7 @@ export default function Layout() {
                         </div>
                     </div>
 
-                    <p className="mb-2 text-[10px] uppercase tracking-[0.2em] text-slate-500">Navigation</p>
+                    <p className="mb-2 text-[10px] uppercase tracking-[0.2em] text-slate-500">{t('navigation')}</p>
                     <nav className="flex flex-col gap-1 pb-6">
                         {links.map(({ to, icon: Icon, label }) => (
                             <NavLink

@@ -26,7 +26,7 @@ class SMSService {
 
     reloadConfig() {
         this.envExists = fs.existsSync(this.envPath);
-        const result = dotenv.config({ path: this.envPath, override: true });
+        const result = dotenv.config({ path: this.envPath, override: true, quiet: true });
         this.envLoadError = result.error ? result.error.message : null;
 
         this.provider = (process.env.SMS_PROVIDER || '').trim().toLowerCase();
@@ -54,6 +54,10 @@ class SMSService {
         this.reloadConfig();
         const isTwilioReady = this.isTwilioConfigured();
         const activeProvider = this.provider || 'twilio';
+
+        if (activeProvider === 'none' || activeProvider === 'disabled') {
+            return { provider: 'none', reason: 'SMS_DISABLED' };
+        }
 
         if (activeProvider !== 'twilio') {
             return { provider: 'none', reason: 'SMS_PROVIDER_INVALID' };
@@ -102,6 +106,8 @@ class SMSService {
                     : '';
             const errorMessage = reason === 'SMS_PROVIDER_INVALID'
                 ? `Unknown SMS provider "${this.provider}". Use "twilio".`
+                : reason === 'SMS_DISABLED'
+                    ? 'Automatic SMS delivery is disabled'
                 : reason === 'TWILIO_NOT_CONFIGURED'
                     ? `Twilio SMS is selected but not configured${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${envHint}`
                     : 'Automatic SMS gateway is not configured';

@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { motion } from 'framer-motion';
 import {
     Heart, Activity, Thermometer, Wind, AlertTriangle,
-    Stethoscope, Clock, ChevronRight
+    Stethoscope, Clock, ChevronRight, Mic
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import api from '../utils/api';
@@ -156,15 +156,28 @@ export default function PatientDashboard() {
                         {t('welcomeBack')} <span className="gradient-text">{user?.name?.split(' ')[0]}</span>
                     </h1>
                     <p className="text-text-secondary mt-1">{t('healthOverviewToday')}</p>
+                    {user?.patientId && (
+                        <p className="mt-1 text-xs text-text-light">{t('patientId')}: <span className="font-semibold text-text-primary">{user.patientId}</span></p>
+                    )}
                 </div>
-                <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => navigate('/symptoms')}
-                    className="btn-primary"
-                >
-                    <Stethoscope size={18} /> {t('checkSymptoms')}
-                </motion.button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => navigate('/symptoms')}
+                        className="btn-primary"
+                    >
+                        <Stethoscope size={18} /> {t('checkSymptoms')}
+                    </motion.button>
+                    <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => navigate('/symptoms', { state: { autoListen: true } })}
+                        className="flex items-center gap-2 rounded-xl border border-blue-100 bg-white px-4 py-3 text-sm font-semibold text-primary shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-50"
+                    >
+                        <Mic size={16} /> {t('speakSymptoms')}
+                    </motion.button>
+                </div>
             </motion.div>
 
             <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node index.js",
     "seed": "node seed.js",
+    "backfill:patient-ids": "node scripts/backfillPatientIds.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
